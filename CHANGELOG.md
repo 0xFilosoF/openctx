@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 ### Added
 
@@ -10,6 +10,6 @@
 - Git impact analysis, strict checks, evaluation reports, v1 schemas and an optional project workflow Skill.
 - A pinned contributor comparison suite and synthetic evaluation fixtures.
 
-### Release status
+### Requirements and limitations
 
-0.1.0 is a source preview. Registry publication and independent client trials remain release tasks.
+Building the CLI requires Rust 1.94 or newer. Token budgets require the optional `tokenizer` feature. The bundled Skill has automated installation checks. Discovery and routing in individual agent clients remain untested.
