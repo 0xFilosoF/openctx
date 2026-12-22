@@ -1,24 +1,29 @@
 # Changelog
 
-## 0.1.2 (Unreleased)
+## 0.1.2
+
+### Upgrading from 0.1.1
+
+- Check consumers that require `outcome: ok`. A packet with an excerpt now reports `partial` even when every requested rule is present. Use each item's `excerpt` flag to identify shortened rules.
+- Run `openctx skill check --target agents` or use `--target claude` for Claude Code. Review local edits before using `openctx skill install --target agents --replace` to update the workflow and add the authoring Skill.
 
 ### Added
 
-- An `openctx-author` Skill for creating, retiring and validating rules with `openctx check`. `openctx skill install` and `npx skills add` install it together with `openctx-workflow`. Neither Skill needs Python.
-- `warnings` in `search.v1` and `impact.v1` when malformed files were excluded.
-- A guide for [publishing rules to Wiki.js](https://github.com/0xFilosoF/openctx/blob/main/docs/wikijs.md) in one direction.
+- The new `openctx-author` Skill helps agents create, retire and validate rules. Preview it with `openctx skill print author`.
+- `search` and `impact` report excluded malformed files in the optional `warnings` array. The updated v1 schemas also cover impact reports embedded in `check`.
+- A guide to [publishing approved rules from Git to Wiki.js](https://github.com/0xFilosoF/openctx/blob/main/docs/wikijs.md).
 
 ### Changed
 
-- Ranking revision `lexical-v2`, described in [ADR 0004](https://github.com/0xFilosoF/openctx/blob/main/docs/adr/0004-sentence-queries.md). Queries ignore English function words. Plurals match their singulars. Exact names and rules for the changed paths come before text matches. An exact retired title or tag leads to the replacement.
-- A packet that contains an excerpt is `partial`. Before, a cut rule could arrive with `ok`.
-- Excerpts prefer sections with rare query terms over sections with many common ones.
-- `--base` compares from the merge base, so commits made later on the base branch are left out.
+- [`lexical-v2`](https://github.com/0xFilosoF/openctx/blob/main/docs/adr/0004-sentence-queries.md) ignores common English function words in queries and matches regular plurals to singulars. Exact names and rules matching changed paths take priority over text matches. Excerpts favor sections with rarer query terms.
+- `--base` compares changes from the Git merge base, excluding later commits on the base branch.
+- `openctx skill install` and `npx skills add 0xFilosoF/openctx --skill '*' --copy` install the same two Skills, `openctx-workflow` and `openctx-author`. Both use the Rust CLI without Python. The repository no longer lists the upstream `okf-consume` and `okf-generate` Skills for installation.
 - `openctx-workflow` reads the default Markdown packet and checks for excerpts.
-- Runtime dependencies use normal SemVer ranges. `Cargo.lock` still fixes the tested versions.
+- Runtime dependencies now allow compatible SemVer updates. `Cargo.lock` retains the tested dependency versions.
 
 ### Fixed
 
+- An exact match on a retired title or tag now leads to its replacement.
 - `impact` lists rules that depend on a changed rule through `x-openctx-requires` and reports a changed malformed rule as unresolved.
 - `get` explains why a concept is unavailable and keeps the words around a URL in metadata.
 
