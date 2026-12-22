@@ -113,6 +113,7 @@ The 0.1 interface supports one optional graph hop, at most eight redirect hops, 
 - [Rust API documentation](https://docs.rs/openctx/) or run `cargo doc --locked --no-deps --open` from a checkout
 - [Command reference](https://github.com/0xFilosoF/openctx/blob/main/docs/cli.md) and [technical specification](https://github.com/0xFilosoF/openctx/blob/main/docs/technical-specification.md)
 - [Agent handoffs and client status](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md) and the [workflow](skills/openctx-workflow/SKILL.md) and [author](skills/openctx-author/SKILL.md) Skills
+- [Publishing rules to Wiki.js](https://github.com/0xFilosoF/openctx/blob/main/docs/wikijs.md)
 - [Evaluation and benchmark method](https://github.com/0xFilosoF/openctx/blob/main/docs/evaluation.md) and [JSON Schemas](schemas/v1/)
 - [Pinned OKF 0.3 specification](https://github.com/open-knowledge-format/open-knowledge-format/blob/dfef2d1572aba0f9a1b7d305f6cf02836b62cce1/SPEC.md) and [compatibility manifest](compat/okf.lock.toml)
 - [Contributing](https://github.com/0xFilosoF/openctx/blob/main/CONTRIBUTING.md) and [security reporting](https://github.com/0xFilosoF/openctx/blob/main/SECURITY.md)

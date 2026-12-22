@@ -6,6 +6,7 @@
 
 - An `openctx-author` Skill for creating, retiring and validating rules with `openctx check`. `openctx skill install` and `npx skills add` install it together with `openctx-workflow`. Neither Skill needs Python.
 - `warnings` in `search.v1` and `impact.v1` when malformed files were excluded.
+- A guide for [publishing rules to Wiki.js](https://github.com/0xFilosoF/openctx/blob/main/docs/wikijs.md) in one direction.
 
 ### Changed
 
