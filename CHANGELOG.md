@@ -2,7 +2,7 @@
 
 ## 0.1.1
 
-- Documented the Rust API with tested examples for selecting evidence, handling request errors and inspecting the CLI.
+- Documented the public Rust API and internal modules. Added tested examples for selecting evidence, handling request errors and inspecting the CLI.
 - Moved the standalone `app`, `eval`, `index` and `skill` modules into single source files. CLI behavior, public Rust paths and v1 wire formats are unchanged.
 
 ## 0.1.0

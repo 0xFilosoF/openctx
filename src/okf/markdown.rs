@@ -1,9 +1,13 @@
+//! Parse Markdown once for search, references and source-preserving excerpts.
+
 use {
     crate::domain::*,
     pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd},
     std::ops::Range,
 };
 
+/// The original body and its searchable text, with corresponding excerpt boundaries.
+/// `line` is the first body line in the original file, counting from one.
 #[derive(Default)]
 pub(crate) struct Body {
     pub text: String,
@@ -12,29 +16,41 @@ pub(crate) struct Body {
     pub blocks: Vec<Unit>,
     pub visible: String,
 }
+
+/// Paired UTF-8 byte ranges for one section or block in [`Body::text`] and [`Body::visible`].
 pub(crate) struct Unit {
     pub raw: Range<usize>,
     pub visible: Range<usize>,
 }
+
+/// An unresolved destination and its source line for diagnostics.
 pub(super) struct Link {
     pub target: String,
     pub line: usize,
 }
 
+/// Use the same Markdown extensions for concepts and reserved files.
 fn options() -> Options {
     Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES
 }
+
+/// Count line breaks before a parser byte offset relative to the body start.
 fn line_number(text: &str, offset: usize) -> usize {
     text.as_bytes()[..offset]
         .iter()
         .filter(|&&b| b == b'\n')
         .count()
 }
+
+/// Remove one final LF or CRLF without trimming significant spaces.
 fn trim_end(text: &str) -> &str {
     text.strip_suffix("\r\n")
         .or_else(|| text.strip_suffix('\n'))
         .unwrap_or(text)
 }
+
+/// Collect visible text and links while tracking offsets into the original Markdown.
+/// A section extends through its children up to the next peer or ancestor heading.
 pub(super) fn parse(text: &str, line: usize) -> Result<(Body, Vec<Link>)> {
     let mut body = Body {
         text: trim_end(text).into(),
@@ -130,6 +146,7 @@ pub(super) fn parse(text: &str, line: usize) -> Result<(Body, Vec<Link>)> {
     Ok((body, links))
 }
 
+/// Validate the structure of an index or log and locate errors in the source file.
 pub(super) fn reserved(
     text: &str,
     file: &str,

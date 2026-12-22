@@ -1,3 +1,8 @@
+//! Convert a local commit comparison into path hints for a workspace.
+//!
+//! Git supplies only changed filenames. The knowledge snapshot always comes
+//! from the local filesystem, even when comparing two historical revisions.
+
 use {
     crate::domain::*,
     std::{
@@ -10,7 +15,9 @@ use {
     wait_timeout::ChildExt,
 };
 
+/// Per-subprocess byte ceiling, independent of the number of paths in a diff.
 const MAX_STDOUT: u64 = 8 * 1024 * 1024;
+/// Report a Git failure without relaying repository-controlled diagnostics.
 fn unavailable() -> Error {
     Error::new(
         3,
@@ -18,6 +25,8 @@ fn unavailable() -> Error {
         "Cannot compare local commits. Check the repository, Git installation and local references.",
     )
 }
+
+/// Run one Git subprocess under the shared deadline with bounded stdout and prompts disabled.
 fn execute(root: &Path, deadline: Instant, args: &[&str]) -> Result<Vec<u8>> {
     let mut command = Command::new("git");
     command.current_dir(root).env_clear();
@@ -87,6 +96,8 @@ fn execute(root: &Path, deadline: Instant, args: &[&str]) -> Result<Vec<u8>> {
     }
     outcome
 }
+
+/// Limit revision arguments to simple names and ancestry expressions before invoking Git.
 fn validate(rev: &str) -> Result<()> {
     if rev.is_empty()
         || rev.len() > 1024
@@ -102,6 +113,9 @@ fn validate(rev: &str) -> Result<()> {
     }
     Ok(())
 }
+
+/// Resolve both revisions to commits, then collect sorted paths under the workspace.
+/// The NUL-delimited diff preserves spaces. Disabling rename detection keeps both paths.
 pub(crate) fn compare(root: &Path, base: &str, head: &str) -> Result<Comparison> {
     validate(base)?;
     validate(head)?;

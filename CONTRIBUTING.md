@@ -10,6 +10,7 @@ The pinned contributor toolchain is Rust 1.94.0 with Clippy and rustfmt. Ordinar
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features --document-private-items
 cargo test --locked
 cargo test --locked --all-features
 cargo build --locked
@@ -19,7 +20,7 @@ diff -u docs/cli.md target/generated/docs/cli.md
 scripts/verify.sh
 ```
 
-Open `target/doc/openctx/index.html` to review the Rust API. Keep public items documented and run `cargo test --locked --doc` to check the examples.
+Open `target/doc/openctx/index.html` to review the documentation. Use `//!` for module responsibilities and `///` for item contracts and examples. The second documentation build includes internal modules. Run `cargo test --locked --doc` to check the examples.
 
 Use a single `name.rs` file for a module with no separate child files. Keep `name/mod.rs` for directories that group multiple source files. Update the [package allowlist](compat/package-files.txt) when moving source files.
 

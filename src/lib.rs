@@ -44,6 +44,13 @@
 //!
 //! The default build measures packets in UTF-8 bytes. Enable `tokenizer` to
 //! request offline `cl100k_base` token budgets with [`Workspace::pack`].
+//!
+//! # Exploring the implementation
+//!
+//! Run `cargo doc --no-deps --document-private-items --open` from a checkout
+//! to browse the internal modules. Start with `app::Workspace::load` for the
+//! scan and index build. Follow `app::Workspace::deliver` through `retrieval`
+//! and `packet` to see how a request becomes cited evidence.
 #![warn(missing_docs)]
 
 mod adapters;
@@ -71,6 +78,7 @@ pub mod fuzzing {
         time::OffsetDateTime,
     };
 
+    /// Exercise parsing, indexing and packing on a bounded synthetic source.
     pub fn document(input: &str) {
         if input.len() > TASK_LIMIT {
             return;
@@ -107,6 +115,8 @@ pub mod fuzzing {
             assert!(serde_json::from_str::<Value>(&result.bytes).is_ok());
         }
     }
+
+    /// Exercise configuration parsing and request validation without filesystem access.
     pub fn request(input: &str) {
         if input.len() > TASK_LIMIT {
             return;

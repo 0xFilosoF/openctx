@@ -1,11 +1,15 @@
+//! Resolve references against captured bundle entries without accessing the network or disk.
+
 use {percent_encoding::percent_decode_str, std::collections::BTreeSet};
 
+/// A local entry, an unresolved path or a reference outside local lookup.
 pub(super) enum Target {
     External,
     Missing,
     Local(String),
 }
 
+/// Recognize a scheme or network-path reference before resolving local components.
 fn external(s: &str) -> bool {
     s.starts_with("//")
         || s.split_once(':').is_some_and(|(scheme, _)| {
@@ -18,6 +22,8 @@ fn external(s: &str) -> bool {
                     .all(|b| b.is_ascii_alphanumeric() || b"+.-".contains(&b))
         })
 }
+
+/// Validate every percent escape before passing a segment to the UTF-8 decoder.
 fn decode(part: &str) -> Option<&str> {
     if part.is_empty() {
         return None;
@@ -34,6 +40,8 @@ fn decode(part: &str) -> Option<&str> {
     }
     Some(part)
 }
+
+/// Normalize one segment at a time, rejecting decoded separators and traversal above the root.
 fn local(from: &str, raw: &str) -> Option<String> {
     let mut parts: Vec<String> = if raw.starts_with('/') {
         Vec::new()
@@ -62,6 +70,8 @@ fn local(from: &str, raw: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
+/// Resolve a path within one alias. For legacy fields, `fallback` permits a second
+/// lookup from the bundle root when the document-relative target is absent.
 pub(super) fn resolve(
     entries: &BTreeSet<(String, String)>,
     alias: &str,

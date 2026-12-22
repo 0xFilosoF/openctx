@@ -1,8 +1,11 @@
+//! Score candidates and retain the signals needed to explain each match.
+
 use {
     super::*,
     crate::index::{Terms, words},
 };
 
+/// Compare the full selection policy with the lexical baseline on the same index.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, clap::ValueEnum, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Strategy {
@@ -10,6 +13,7 @@ pub(crate) enum Strategy {
     Lexical,
 }
 
+/// Ranking signals for one document before the packet budget is applied.
 #[derive(Default, Debug)]
 pub(crate) struct Hit {
     pub doc: usize,
@@ -19,14 +23,18 @@ pub(crate) struct Hit {
     pub patterns: Vec<String>,
     role: bool,
     trust: f64,
+    /// Qualified IDs of direct matches that contributed a graph boost.
     pub parents: BTreeSet<String>,
     pub terms: Vec<String>,
     pub redirects: Vec<String>,
 }
+
+/// Round scores to millionths for sorting and wire output.
 fn micros(score: f64) -> u64 {
     (score * 1_000_000.0).round() as u64
 }
 impl Hit {
+    /// Keep the component order aligned with the reason labels and explanation fields.
     fn weights(&self) -> [f64; 6] {
         [
             self.lexical,
@@ -37,9 +45,13 @@ impl Hit {
             if self.parents.is_empty() { 0. } else { 0.25 },
         ]
     }
+
+    /// Sum the unrounded weights before converting the total to millionths.
     pub fn score(&self) -> u64 {
         micros(self.weights().iter().sum())
     }
+
+    /// Label positive signals and include mandatory status assigned during packet fitting.
     pub fn reasons(&self, required: bool) -> Vec<&'static str> {
         let mut reasons = Vec::new();
         if required {
@@ -55,6 +67,8 @@ impl Hit {
         }
         reasons
     }
+
+    /// Expose matched terms, path globs and individually rounded score components.
     pub fn explain(&self) -> Value {
         let [lexical, exact, path, role, trust, graph] = self.weights().map(micros);
         let mut v = json!({"terms":self.terms,"patterns":self.patterns,"lexical_micros":lexical,"exact_micros":exact,"path_micros":path,"role_micros":role,"trust_micros":trust,"graph_micros":graph});
@@ -63,16 +77,21 @@ impl Hit {
         }
         v
     }
+
+    /// Determine whether a document can seed expansion. Trust and role alone cannot seed it.
     fn direct(&self) -> bool {
         self.required || self.lexical > 0. || self.exact || !self.patterns.is_empty()
     }
 }
+
+/// Ordered candidates, counts of excluded matches and query terms for excerpt selection.
 pub(crate) struct Ranked {
     pub hits: Vec<Hit>,
     pub gaps: BTreeMap<&'static str, usize>,
     pub terms: Terms,
 }
 
+/// Place mandatory documents first, then sort by descending score and lexical ID order.
 fn order(hits: &mut [Hit]) {
     hits.sort_unstable_by_key(|h| {
         (
@@ -83,6 +102,9 @@ fn order(hits: &mut [Hit]) {
     });
 }
 
+/// Resolve required IDs and compute BM25 statistics over eligible documents.
+/// Full ranking adds exact matches and contextual signals. When requested, it
+/// expands one graph hop. Audit mode keeps in-scope states visible and skips expansion.
 pub(crate) fn rank(
     index: &Index,
     req: &Resolved,

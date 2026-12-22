@@ -1,9 +1,12 @@
+//! Preview and apply project setup and Skill installation without overwriting unrelated files.
+
 use {
     super::*,
     cap_tempfile::{TempDir, TempFile},
     std::io::Write,
 };
 
+/// Report a destination that cannot be created without replacing existing data.
 fn conflict() -> Error {
     Error::new(
         7,
@@ -12,6 +15,7 @@ fn conflict() -> Error {
     )
 }
 
+/// Read a regular file for a byte comparison before deciding whether to write.
 fn existing(parent: &Dir, name: &str) -> Result<Option<Vec<u8>>> {
     let Some(meta) = metadata(parent, name)? else {
         return Ok(None);
@@ -57,6 +61,8 @@ fn publish(dir: &Dir, name: &str, data: &[u8], replace: bool) -> Result<()> {
         })
     }
 }
+
+/// Check a directory chain without creating missing components during a dry run.
 fn inspect(workspace: &Dir, path: &str) -> Result<Option<Dir>> {
     if path == "." {
         return directory(workspace, path, false).map(Some);
@@ -76,6 +82,8 @@ fn inspect(workspace: &Dir, path: &str) -> Result<Option<Dir>> {
     }
     Ok(Some(dir))
 }
+
+/// Plan or create the configuration and knowledge root. Reject conflicting configuration.
 pub(crate) fn init(cwd: &Path, root: &str, dry: bool) -> Result<Value> {
     let dir = ambient(cwd)?;
     let root = normalize_root(root)?;
@@ -103,6 +111,8 @@ pub(crate) fn init(cwd: &Path, root: &str, dry: bool) -> Result<Value> {
     )
 }
 
+/// Compare installed bytes with the embedded Skill. Check mode reports drift,
+/// and installation requires explicit replacement when the contents differ.
 pub(crate) fn skill_file(
     cwd: &Path,
     path: &str,

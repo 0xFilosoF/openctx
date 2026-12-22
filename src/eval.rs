@@ -1,3 +1,8 @@
+//! Evaluate retrieval on a fixed snapshot using labeled JSON Lines cases.
+//!
+//! Measure relevance before packet fitting and check mandatory and forbidden IDs
+//! after fitting. This separates ranking errors from losses caused by the budget.
+
 use {
     crate::{
         domain::*,
@@ -9,6 +14,7 @@ use {
     std::collections::{BTreeMap, BTreeSet},
 };
 
+/// A request, a fixed evaluation clock and the expected evidence and outcome.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Case {
@@ -22,6 +28,7 @@ struct Case {
     outcome: String,
 }
 impl Case {
+    /// Check the case schema, identifiers and expected outcome before running a trial.
     fn validate(&self) -> bool {
         let success = matches!(self.outcome.as_str(), "ok" | "partial");
         self.schema == "eval-case.v1"
@@ -46,6 +53,8 @@ impl Case {
             && self.forbidden.iter().all(|id| qualified(id))
     }
 }
+
+/// An accumulated score and sample count. An empty sample has no defined mean.
 #[derive(Default)]
 struct Ratio {
     sum: f64,
@@ -66,6 +75,8 @@ impl Ratio {
         json!({"numerator":self.sum,"denominator":self.count,"value":self.value()})
     }
 }
+
+/// Quality and integrity measurements for one strategy or case slice.
 #[derive(Default)]
 struct Metrics {
     hit: Ratio,
@@ -83,6 +94,8 @@ impl Metrics {
         "forbidden_exposure":self.forbidden.json(),"negative_precision":self.negative.json(),"budget_integrity":self.budget.json(),
         "repeatability":self.repeat.json(),"outcomes":self.outcomes.json()})
     }
+
+    /// Check sample sizes, quality thresholds, exposure and expected outcomes for the gate.
     fn issues(&self) -> Vec<&'static str> {
         let mut issues = Vec::new();
         if self.hit.count < 10 {
@@ -111,6 +124,8 @@ impl Metrics {
         }
         issues
     }
+
+    /// Update only the measurements applicable to this case and its observed outcome.
     fn record(&mut self, case: &Case, run: &Trial) {
         if !case.relevant.is_empty() {
             self.hit.record(run.position.is_some_and(|rank| rank <= 3));
@@ -138,6 +153,7 @@ impl Metrics {
     }
 }
 
+/// One strategy's ranking, delivered evidence and integrity checks for a case.
 struct Trial {
     position: Option<usize>,
     outcome: String,
@@ -150,6 +166,7 @@ struct Trial {
     ranked: Vec<String>,
 }
 impl Trial {
+    /// Rank and pack once, then repeat successful trials to compare output bytes.
     fn run(index: &Index, req: &Resolved, case: &Case, strategy: Strategy) -> Self {
         let mut ranked = Vec::new();
         let mut position = None;
@@ -207,6 +224,8 @@ impl Trial {
             ranked,
         }
     }
+
+    /// Record per-case failures alongside ranked, missing and exposed IDs.
     fn report(&self, case: &Case) -> Value {
         let mut failures = Vec::new();
         if self.outcome != case.outcome {
@@ -232,6 +251,9 @@ impl Trial {
     }
 }
 
+/// Run one strategy or compare lexical and full results on every case.
+/// Comparison gates the full strategy and flags newly missing or exposed IDs.
+/// A failed enforced gate attaches the report to the returned error.
 pub(crate) fn evaluate(
     index: &Index,
     text: &str,

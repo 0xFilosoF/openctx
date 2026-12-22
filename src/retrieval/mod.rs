@@ -1,3 +1,8 @@
+//! Select eligible concepts and resolve mandatory references.
+//!
+//! [`rank()`] orders candidates. The packet builder calls [`closure`] separately
+//! because an optional hit and all of its obligations must fit together.
+
 mod rank;
 pub(crate) use rank::{Hit, Ranked, Strategy, rank};
 use {
@@ -5,6 +10,7 @@ use {
     std::collections::{BTreeMap, BTreeSet},
 };
 
+/// Return the first policy reason that excludes a concept, or `None` if it is eligible.
 pub(crate) fn exclusion(doc: &Concept, req: &Resolved) -> Option<&'static str> {
     if !req.includes(&doc.alias) {
         return Some("out_of_scope");
@@ -24,8 +30,11 @@ pub(crate) fn exclusion(doc: &Concept, req: &Resolved) -> Option<&'static str> {
     None
 }
 
+/// A policy decision whose failure can become an omission reason for optional evidence.
 type PolicyResult<T> = std::result::Result<T, &'static str>;
 
+/// Follow at most eight replacement links and retain the retired IDs for citations.
+/// The caller still needs to check the destination against the request policy.
 pub(crate) fn redirect(index: &Index, mut i: usize) -> PolicyResult<(usize, Vec<String>)> {
     let mut old = Vec::new();
     while index.docs[i].status == "deprecated" {
@@ -46,11 +55,13 @@ pub(crate) fn redirect(index: &Index, mut i: usize) -> PolicyResult<(usize, Vec<
     Ok((i, old))
 }
 
+/// Required document positions and their redirect chains, excluding the starting concept.
 pub(crate) type Dependencies = BTreeMap<usize, Vec<String>>;
 
 /// Traverse only validated same-bundle obligations. Dense IDs are in lexical
 /// order, so shared dependencies have a single stable position.
 pub(crate) fn closure(index: &Index, root: usize, req: &Resolved) -> PolicyResult<Dependencies> {
+    /// Track the current recursion path separately from dependencies already collected.
     struct Visit<'a> {
         index: &'a Index,
         req: &'a Resolved,
@@ -58,6 +69,7 @@ pub(crate) fn closure(index: &Index, root: usize, req: &Resolved) -> PolicyResul
         all: Dependencies,
     }
     impl Visit<'_> {
+        /// Reject a cycle on the active path and reuse shared dependencies across branches.
         fn add(&mut self, i: usize, old: Vec<String>) -> PolicyResult<()> {
             if self.active.contains(&i) {
                 return Err("requirement_cycle");

@@ -1,3 +1,8 @@
+//! Build search and graph lookups from a parsed OKF corpus.
+//!
+//! Concepts are sorted by qualified ID before assigning numeric positions.
+//! Those positions are local to one index and determine how score ties break.
+
 use {
     crate::{
         domain::*,
@@ -7,6 +12,8 @@ use {
     unicode_normalization::UnicodeNormalization,
 };
 
+/// Apply Unicode NFKC, split on punctuation and case boundaries, then lowercase.
+/// The same tokenizer processes indexed fields, queries and excerpt candidates.
 pub(crate) fn words(text: &str) -> Vec<String> {
     let mut result = Vec::new();
     let mut word = String::new();
@@ -30,20 +37,28 @@ pub(crate) fn words(text: &str) -> Vec<String> {
     result
 }
 
+/// Lookup tables and diagnostics shared across requests on one snapshot.
 pub(crate) struct Index {
     pub snapshot: String,
     pub config: Config,
     pub markdown_files: BTreeSet<String>,
+    /// Concepts in qualified ID order. All numeric document references index this vector.
     pub docs: Vec<Concept>,
     pub ids: BTreeMap<String, usize>,
     pub bundles: BTreeMap<String, Value>,
+    /// For each normalized term, pairs of document position and term frequency.
     pub postings: BTreeMap<String, Vec<(usize, u32)>>,
+    /// Normalized identifiers, titles and tags for whole-field matches.
     pub exact: BTreeMap<String, Vec<usize>>,
+    /// Indexed term counts used to normalize lexical scores.
     pub lengths: Vec<usize>,
+    /// Incoming concept references used to report the impact of a changed rule.
     pub reverse: Vec<Vec<usize>>,
     pub findings: Vec<Diagnostic>,
 }
 impl Index {
+    /// Parse the snapshot, resolve local references and build the inverted index.
+    /// Keep unresolved requirements as findings so the packer can reject incomplete groups.
     pub fn build(snapshot: Snapshot, config: Config) -> Result<Self> {
         let mut corpus = okf::read(&snapshot, &config.limits)?;
         corpus.docs.sort_by(|a, b| a.id.cmp(&b.id));
@@ -124,6 +139,7 @@ impl Index {
         })
     }
 
+    /// Count blocking findings without treating policy warnings as malformed input.
     pub fn errors(&self) -> usize {
         self.findings
             .iter()
@@ -132,6 +148,7 @@ impl Index {
     }
 }
 
+/// Distinct normalized query terms in deterministic iteration order.
 pub(crate) type Terms = BTreeSet<String>;
 
 #[cfg(test)]
