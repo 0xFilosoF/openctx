@@ -1,6 +1,8 @@
 # Release checklist
 
-Use the package version in `Cargo.toml` for the release branch, changelog and tag. Keep `Cargo.lock` in sync. Merge the release PR and record the full SHA of the resulting `main` commit.
+During development, set the next version in `Cargo.toml` and keep the `openctx` entries in `Cargo.lock` and `fuzz/Cargo.lock` in sync. Mark the matching changelog section `(Unreleased)`. Merging into `main` runs CI. Publishing requires a separate manual workflow.
+
+When preparing the release PR, remove `(Unreleased)` from that section. Use the package version for the release branch and tag. Merge the release PR and record the full SHA of the resulting `main` commit.
 
 1. Confirm GitHub ownership, registry availability and intended package identity. Check for an existing executable on PATH. If the registry name is unavailable, confirm `openctx-cli` separately and update the package name and installation examples together. The binary and repository remain `openctx`.
 2. Verify branch protection, required reviews, the private disclosure channel and the protected `crates-io` environment with an independent reviewer where available. Confirm that only the trusted release workflow can obtain a registry token. Do not enable automatic merges or use unreviewed PR code with release credentials.

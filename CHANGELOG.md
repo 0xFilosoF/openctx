@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (Unreleased)
+
+- Added one-command installation of `openctx-workflow`, `okf-consume` and `okf-generate` with `npx skills add`. The two OKF Skills come from the pinned upstream submodule.
+
 ## 0.1.1
 
 - Documented the public Rust API and internal modules. Added tested examples for selecting evidence, handling request errors and inspecting the CLI.
