@@ -36,15 +36,15 @@ src/adapters/fs/snapshot.rs
 src/adapters/fs/write.rs
 src/adapters/git.rs
 src/adapters/mod.rs
-src/app/mod.rs
+src/app.rs
 src/cli/args.rs
 src/cli/mod.rs
 src/cli/text.rs
 src/domain/config.rs
 src/domain/mod.rs
 src/domain/request.rs
-src/eval/mod.rs
-src/index/mod.rs
+src/eval.rs
+src/index.rs
 src/lib.rs
 src/main.rs
 src/okf/links.rs
@@ -55,4 +55,4 @@ src/packet/mod.rs
 src/packet/render.rs
 src/retrieval/mod.rs
 src/retrieval/rank.rs
-src/skill/mod.rs
+src/skill.rs

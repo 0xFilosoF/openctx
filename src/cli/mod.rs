@@ -21,7 +21,15 @@ use {
     time::OffsetDateTime,
 };
 
-/// The parser is also the source of the generated command reference.
+/// Build the [`clap::Command`] used by [`run`] without parsing any arguments.
+///
+/// Use it to inspect the available commands or generate help and completions.
+///
+/// ```
+/// let cli = openctx::command();
+/// let pack = cli.find_subcommand("pack").unwrap();
+/// assert!(pack.get_arguments().any(|arg| arg.get_long() == Some("request")));
+/// ```
 pub fn command() -> clap::Command {
     Cli::command()
 }
@@ -250,6 +258,19 @@ fn fail(error: Error, json: bool) -> ExitCode {
     let _ = io::stderr().lock().write_all(data.as_bytes());
     ExitCode::from(error.exit)
 }
+
+/// Run the CLI with the program name as the first argument.
+///
+/// Commands use the current working directory and process streams. Results go
+/// to stdout and errors to stderr. The caller receives the exit code and
+/// decides when to terminate the process. Use [`Workspace::pack`] to receive a
+/// packet directly as a string.
+///
+/// ```no_run
+/// fn main() -> std::process::ExitCode {
+///     openctx::run(std::env::args_os())
+/// }
+/// ```
 pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
     let now = OffsetDateTime::now_utc();
     let started = Instant::now();

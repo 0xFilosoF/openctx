@@ -100,6 +100,7 @@ The 0.1 interface supports one optional graph hop, at most eight redirect hops, 
 
 ## More information
 
+- [Rust API documentation](https://docs.rs/openctx/) or run `cargo doc --locked --no-deps --open` from a checkout
 - [Command reference](https://github.com/0xFilosoF/openctx/blob/main/docs/cli.md) and [technical specification](https://github.com/0xFilosoF/openctx/blob/main/docs/technical-specification.md)
 - [Agent handoffs and client status](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md) and [workflow Skill](skills/openctx-workflow/SKILL.md)
 - [Evaluation and benchmark method](https://github.com/0xFilosoF/openctx/blob/main/docs/evaluation.md) and [JSON Schemas](schemas/v1/)

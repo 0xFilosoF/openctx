@@ -1,7 +1,51 @@
-//! Task-scoped context selection for OKF bundles.
+//! Select cited evidence from local Open Knowledge Format (OKF) 0.3 bundles.
 //!
-//! The CLI and v1 wire formats are stable within the 0.1 series. The Rust API
-//! is an integration surface for the binary, tests and benchmark harness.
+//! Use a [`Workspace`] to load Markdown once and answer multiple requests.
+//! Each request can select concepts by task, changed paths or required IDs.
+//! The resulting packet includes source locations and fits the requested budget.
+//!
+//! # Pack evidence for a code change
+//!
+//! This example uses the delivery workspace shipped with the crate. The path
+//! matches the retry rule even without a text query.
+//!
+//! ```
+//! use openctx::Workspace;
+//! use std::path::Path;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let workspace = Workspace::open(Path::new("examples/delivery"))?;
+//! let packet = workspace.pack(r#"{
+//!     "schema": "request.v1",
+//!     "paths": ["src/delivery/send.rs"],
+//!     "as_of": "2026-12-01T00:00:00Z",
+//!     "format": "json"
+//! }"#)?;
+//! let evidence: serde_json::Value = serde_json::from_str(&packet)?;
+//! assert_eq!(evidence["schema"], "packet.v1");
+//! assert_eq!(evidence["items"][0]["id"], "local:rules/retry");
+//! assert_eq!(evidence["items"][0]["lines"], serde_json::json!([7, 7]));
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! # Choosing an interface
+//!
+//! - [`Workspace::pack`] returns a packet or a structured [`Error`].
+//! - [`command`] builds the CLI definition for help and shell completions.
+//! - [`run`] executes a command using the process streams and returns its exit code.
+//!
+//! The [CLI](https://github.com/0xFilosoF/openctx/blob/main/docs/cli.md) and
+//! [v1 wire formats](https://github.com/0xFilosoF/openctx/tree/main/schemas/v1)
+//! are stable within the 0.1 series. The Rust API serves the binary, tests and
+//! benchmarks and may change between patch releases.
+//!
+//! # Cargo features
+//!
+//! The default build measures packets in UTF-8 bytes. Enable `tokenizer` to
+//! request offline `cl100k_base` token budgets with [`Workspace::pack`].
+#![warn(missing_docs)]
+
 mod adapters;
 mod app;
 mod cli;

@@ -13,11 +13,24 @@ use {
     time::OffsetDateTime,
 };
 
+/// An in-memory index of one workspace's configuration and knowledge bundles.
+///
+/// Open the workspace once to reuse its snapshot across calls to [`Self::pack`].
+/// Changes on disk become visible only after you open a new workspace.
 pub struct Workspace {
     pub(crate) index: Index,
 }
 impl Workspace {
-    /// Discover a workspace and build one immutable in-memory index.
+    /// Find the nearest `openctx.toml` starting at `cwd` and index all its bundles.
+    ///
+    /// Discovery includes the first ancestor containing a `.git` entry and stops
+    /// there. Bundle paths are relative to the configuration file's directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if discovery, configuration parsing, scanning or indexing
+    /// fails. Some document errors are collected during indexing and reported
+    /// when [`Self::pack`] checks the snapshot.
     pub fn open(cwd: &Path) -> Result<Self> {
         let absolute = cwd
             .canonicalize()
@@ -30,7 +43,37 @@ impl Workspace {
             index: Index::build(snapshot, project.config)?,
         })
     }
-    /// Apply a request.v1 JSON object against this frozen snapshot.
+    /// Render a `request.v1` JSON string against this workspace's snapshot.
+    ///
+    /// Supply at least one of `task`, `paths` or `required`. The output is Markdown
+    /// by default. Set `format` to `"json"` for a `packet.v1` object. An empty
+    /// match can be a successful result.
+    ///
+    /// Set `as_of` to an RFC 3339 instant for repeatable freshness decisions.
+    /// Otherwise each call uses the current time. To check a previous packet's
+    /// snapshot, pass its `snapshot_id` as `expect_snapshot` after reopening.
+    ///
+    /// The budget covers the serialized packet, including its final newline.
+    /// Use `max_bytes` or, with the `tokenizer` feature, supply `budget` and
+    /// `"tokenizer": "cl100k_base"` together.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an invalid request, a mismatched snapshot, bundle
+    /// errors, unavailable required evidence or an insufficient budget.
+    ///
+    /// ```
+    /// use openctx::Workspace;
+    /// use std::path::Path;
+    ///
+    /// # fn main() -> Result<(), openctx::Error> {
+    /// let workspace = Workspace::open(Path::new("examples/delivery"))?;
+    /// let error = workspace.pack(r#"{"schema":"request.v1"}"#).unwrap_err();
+    /// assert_eq!(error.code, "USAGE");
+    /// assert_eq!(error.exit, 2);
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn pack(&self, request: &str) -> Result<String> {
         let req = decode(request)?.resolve(&self.index.config, OffsetDateTime::now_utc(), None)?;
         Ok(self.deliver(&req, false, false)?.bytes)

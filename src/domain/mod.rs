@@ -29,13 +29,20 @@ pub(crate) fn profile() -> Profile {
 
 pub(crate) type Result<T> = std::result::Result<T, Error>;
 
+/// A workspace or command failure that serializes as an `error.v1` object.
+///
+/// Use [`Self::code`] for programmatic handling and [`Self::message`] for display.
 #[derive(Debug, thiserror::Error, Serialize)]
 #[error("{code}: {message}")]
 pub struct Error {
     schema: &'static str,
+    /// Machine-readable identifier, such as `SNAPSHOT_MISMATCH`.
     pub code: &'static str,
+    /// Exit status the CLI returns for this failure.
     pub exit: u8,
+    /// Human-readable explanation of the failure.
     pub message: String,
+    /// Additional diagnostics, such as individual findings from a bundle check.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub details: Option<Value>,
 }

@@ -3,7 +3,7 @@ use {
     std::path::Path,
 };
 
-pub(crate) const WORKFLOW: &str = include_str!("../../skills/openctx-workflow/SKILL.md");
+pub(crate) const WORKFLOW: &str = include_str!("../skills/openctx-workflow/SKILL.md");
 
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub(crate) enum Target {
