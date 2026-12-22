@@ -1,5 +1,8 @@
+//! Render Markdown evidence while keeping quoted source content inside literal fences.
+
 use {crate::domain::*, std::fmt::Write};
 
+/// Replace control and directional formatting characters while preserving newlines and tabs.
 pub(crate) fn safe(text: &str) -> String {
     text.chars()
         .map(|c| match c {
@@ -10,6 +13,8 @@ pub(crate) fn safe(text: &str) -> String {
         })
         .collect()
 }
+
+/// Use a fence longer than any run of backticks in the cited material.
 fn fence(text: &str) -> String {
     let clean = safe(text);
     let mut longest = 2;
@@ -29,6 +34,7 @@ fn field(v: &Value) -> String {
     v.as_str().map_or_else(|| v.to_string(), str::to_owned)
 }
 
+/// Render the packet used for final budget measurement, including citations and warnings.
 pub(crate) fn markdown(packet: &Value) -> String {
     let mut out = format!(
         "# Project evidence\n\nOutcome **{}** · {}\n\nSnapshot `{}`\n\nLimit {} {}\n",
@@ -122,6 +128,8 @@ pub(crate) fn markdown(packet: &Value) -> String {
     }
     out
 }
+
+/// Present concept metadata and the original evidence in separate fenced sections.
 pub(crate) fn get(data: &Value) -> String {
     let mut info = data.clone();
     info.as_object_mut().expect("get result").remove("body");

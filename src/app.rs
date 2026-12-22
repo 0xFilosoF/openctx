@@ -1,3 +1,8 @@
+//! Coordinate workspace loading, selection, diagnostics and reporting.
+//!
+//! [`Workspace::load`] builds a reusable index. [`Workspace::deliver`] checks
+//! the snapshot before ranking candidates and fitting the output packet.
+
 use {
     crate::{
         adapters::{fs, git},
@@ -13,28 +18,75 @@ use {
     time::OffsetDateTime,
 };
 
+/// An in-memory index of one workspace's configuration and knowledge bundles.
+///
+/// Open the workspace once to reuse its snapshot across calls to [`Self::pack`].
+/// Changes on disk become visible only after you open a new workspace.
 pub struct Workspace {
     pub(crate) index: Index,
 }
 impl Workspace {
-    /// Discover a workspace and build one immutable in-memory index.
+    /// Find the nearest `openctx.toml` starting at `cwd` and index all its bundles.
+    ///
+    /// Discovery includes the first ancestor containing a `.git` entry and stops
+    /// there. Bundle paths are relative to the configuration file's directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if discovery, configuration parsing, scanning or indexing
+    /// fails. Some document errors are collected during indexing and reported
+    /// when [`Self::pack`] checks the snapshot.
     pub fn open(cwd: &Path) -> Result<Self> {
         let absolute = cwd
             .canonicalize()
             .map_err(|e| Error::io("Cannot open workspace", e))?;
         Self::load(fs::discover(&absolute, None, None)?)
     }
+
+    /// Scan the resolved project once and build its in-memory index.
     pub(crate) fn load(project: fs::Project) -> Result<Self> {
         let snapshot = fs::scan(&project)?;
         Ok(Self {
             index: Index::build(snapshot, project.config)?,
         })
     }
-    /// Apply a request.v1 JSON object against this frozen snapshot.
+    /// Render a `request.v1` JSON string against this workspace's snapshot.
+    ///
+    /// Supply at least one of `task`, `paths` or `required`. The output is Markdown
+    /// by default. Set `format` to `"json"` for a `packet.v1` object. An empty
+    /// match can be a successful result.
+    ///
+    /// Set `as_of` to an RFC 3339 instant for repeatable freshness decisions.
+    /// Otherwise each call uses the current time. To check a previous packet's
+    /// snapshot, pass its `snapshot_id` as `expect_snapshot` after reopening.
+    ///
+    /// The budget covers the serialized packet, including its final newline.
+    /// Use `max_bytes` or, with the `tokenizer` feature, supply `budget` and
+    /// `"tokenizer": "cl100k_base"` together.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an invalid request, a mismatched snapshot, bundle
+    /// errors, unavailable required evidence or an insufficient budget.
+    ///
+    /// ```
+    /// use openctx::Workspace;
+    /// use std::path::Path;
+    ///
+    /// # fn main() -> Result<(), openctx::Error> {
+    /// let workspace = Workspace::open(Path::new("examples/delivery"))?;
+    /// let error = workspace.pack(r#"{"schema":"request.v1"}"#).unwrap_err();
+    /// assert_eq!(error.code, "USAGE");
+    /// assert_eq!(error.exit, 2);
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn pack(&self, request: &str) -> Result<String> {
         let req = decode(request)?.resolve(&self.index.config, OffsetDateTime::now_utc(), None)?;
         Ok(self.deliver(&req, false, false)?.bytes)
     }
+
+    /// Reject a snapshot with conformance errors and attach its findings to the error.
     pub(crate) fn complete(&self) -> Result<()> {
         if self.index.errors() != 0 {
             return Err(Error::new(
@@ -46,6 +98,9 @@ impl Workspace {
         }
         Ok(())
     }
+
+    /// Enforce snapshot and completeness requirements before ranking and packing.
+    /// `require_match` applies to the evidence that actually fits in the packet.
     pub(crate) fn deliver(
         &self,
         req: &Resolved,
@@ -63,6 +118,9 @@ impl Workspace {
         }
         Ok(rendered)
     }
+
+    /// Combine index findings with time-dependent policy checks and optional Git impact.
+    /// Strict mode treats warnings as failures and preserves the report in the error.
     pub(crate) fn check(&self, req: &Resolved, strict: bool) -> Result<Value> {
         let index = &self.index;
         let findings = policy_findings(index, req);
@@ -85,6 +143,8 @@ impl Workspace {
         }
         Ok(report)
     }
+
+    /// Report ranked hits before packet fitting. Audit mode includes filtered states in scope.
     pub(crate) fn search(
         &self,
         req: &Resolved,
@@ -115,6 +175,9 @@ impl Workspace {
             "outcome":if matches.is_empty(){"empty"}else{"ok"},"matches":matches,"omitted":ranked.gaps}),
         )
     }
+
+    /// Look up a qualified ID. The original view skips redirects and policy filtering
+    /// while retaining the request's bundle scope.
     pub(crate) fn get(&self, req: &Resolved, id: &str, original: bool) -> Result<Value> {
         if !qualified(id) {
             return Err(Error::usage("Use a qualified concept ID."));
@@ -144,6 +207,8 @@ impl Workspace {
         Ok(result)
     }
 
+    /// Map changed paths to matching rules and their direct inbound references.
+    /// Unknown Markdown paths under configured roots are reported separately.
     pub(crate) fn impact(&self, req: &Resolved) -> Result<Value> {
         let index = &self.index;
         let mut unresolved = BTreeSet::new();
@@ -196,6 +261,7 @@ impl Workspace {
     }
 }
 
+/// Decode a request and report syntax locations without echoing private task text.
 pub(crate) fn decode(text: &str) -> Result<Request> {
     let request: Request = serde_json::from_str(text).map_err(|e| {
         Error::usage(format!(
@@ -206,6 +272,8 @@ pub(crate) fn decode(text: &str) -> Result<Request> {
     })?;
     Ok(request)
 }
+
+/// Compare commits only when a base was supplied, defaulting the end revision to `HEAD`.
 pub(crate) fn comparison(
     project: &fs::Project,
     base: Option<&str>,
@@ -215,6 +283,7 @@ pub(crate) fn comparison(
         .transpose()
 }
 
+/// Add redirect, dependency and freshness findings in a stable source order.
 fn policy_findings(index: &Index, req: &Resolved) -> Vec<Diagnostic> {
     let mut out = index.findings.clone();
     for (i, d) in index.docs.iter().enumerate() {

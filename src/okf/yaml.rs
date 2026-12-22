@@ -6,6 +6,7 @@ use {
     std::collections::BTreeMap,
 };
 
+/// Parsed frontmatter and a borrowed Markdown body with its first source line.
 pub(super) struct Document<'a> {
     pub front: Option<Value>,
     pub body: &'a str,
@@ -18,6 +19,10 @@ fn end_line(s: &str) -> &str {
         .or_else(|| s.strip_suffix('\n'))
         .unwrap_or(s)
 }
+
+/// Split optional frontmatter at exact delimiter lines and account for a leading BOM.
+/// The outer result aborts on resource limits. The inner result carries a recoverable
+/// syntax finding so a check can continue with the remaining files.
 pub(super) fn document<'a>(
     raw: &'a str,
     file: &str,
@@ -81,13 +86,17 @@ pub(super) fn document<'a>(
     )))
 }
 
+/// Keep syntax locations separate from resource exhaustion during YAML decoding.
 #[derive(Debug)]
 enum Failure {
     Syntax(Marker, &'static str),
     Limit,
 }
+
+/// Parsing result before converting a failure into a file diagnostic or fatal limit error.
 type Parsed<T> = std::result::Result<T, Failure>;
 
+/// Resolve scalar values according to their YAML style and explicit tag.
 fn scalar(s: &str, style: ScalarStyle, tag: Option<&Tag>) -> Value {
     let explicit = tag
         .filter(|t| t.is_yaml_core_schema())
@@ -129,19 +138,25 @@ fn scalar(s: &str, style: ScalarStyle, tag: Option<&Tag>) -> Value {
     Value::String(s.into())
 }
 
+/// One stored YAML value or a reference to a previously completed node.
 enum Node {
     Scalar(Value),
     Alias(usize),
     List(Vec<usize>),
     Map(Vec<(usize, usize)>),
 }
+
+/// Nodes and anchor references for one frontmatter mapping.
 #[derive(Default)]
 struct Arena {
     nodes: Vec<(Node, Marker)>,
     anchors: BTreeMap<usize, usize>,
 }
+
+/// Lookahead over parser events paired with their source locations.
 type Tokens<'a> = std::iter::Peekable<std::vec::IntoIter<(Event<'a>, Marker)>>;
 impl Arena {
+    /// Consume a node from the event stream and return its arena position.
     fn read(&mut self, events: &mut Tokens<'_>, depth: usize) -> Parsed<usize> {
         let (event, at) = events.next().ok_or(Failure::Syntax(
             Marker::default(),
@@ -188,6 +203,7 @@ impl Arena {
         Ok(idx)
     }
 
+    /// Materialize a node as JSON, charging each alias expansion against the shared cost.
     fn expand(&self, n: usize, depth: usize, cost: &mut Cost) -> Parsed<Value> {
         cost.nodes += 1;
         if cost.nodes > 20_000 || depth > 32 {
@@ -238,12 +254,15 @@ impl Arena {
     }
 }
 
+/// Cumulative expansion counters for the entire document, including repeated aliases.
 #[derive(Default)]
 struct Cost {
     nodes: usize,
     aliases: usize,
     bytes: usize,
 }
+
+/// Accept a single bounded YAML document with a mapping at its root.
 fn parse(yaml: &str) -> Parsed<Value> {
     let mut tokens = Vec::new();
     let mut started = false;

@@ -1,3 +1,8 @@
+//! Fit ranked concepts and their dependencies into a serialized evidence packet.
+//!
+//! [`admit`] tries complete groups before excerpting optional bodies. [`Fitter::fit`]
+//! measures the final representation so citations and omission reports count too.
+
 pub(crate) mod render;
 use {
     crate::{
@@ -11,13 +16,16 @@ use {
     },
 };
 
+/// A complete serialized packet and the measurements used by the CLI and evaluation.
 pub(crate) struct Rendered {
     pub bytes: String,
+    /// Length in the request's budget unit, which may differ from the UTF-8 byte count.
     pub size: usize,
     pub outcome: &'static str,
     pub ids: Vec<String>,
 }
 
+/// Count UTF-8 bytes or ordinary `cl100k_base` tokens in the serialized output.
 pub(crate) fn measure(budget: Budget, output: &str) -> usize {
     #[cfg(feature = "tokenizer")]
     if budget.tokenizer.is_some() {
@@ -28,6 +36,8 @@ pub(crate) fn measure(budget: Budget, output: &str) -> usize {
     let _ = budget;
     output.len()
 }
+
+/// An admitted document with an optional byte range into its original Markdown body.
 #[derive(Clone)]
 struct Pick {
     doc: usize,
@@ -35,6 +45,8 @@ struct Pick {
     redirects: Vec<String>,
     excerpt: Option<Range<usize>>,
 }
+
+/// A tentative packet. Cloning the state lets an entire evidence group succeed or fail together.
 #[derive(Default, Clone)]
 struct State {
     picks: Vec<Pick>,
@@ -42,12 +54,15 @@ struct State {
     samples: Vec<(usize, &'static str)>,
 }
 impl State {
+    /// Count all omissions but retain only a bounded sample for explanations.
     fn omit(&mut self, doc: usize, why: &'static str) {
         *self.omitted.entry(why).or_default() += 1;
         if self.samples.len() < 8 {
             self.samples.push((doc, why))
         }
     }
+
+    /// Merge duplicate picks. Upgrading an excerpt to mandatory evidence restores its full body.
     fn add(&mut self, doc: usize, required: bool, redirects: Vec<String>) {
         if let Some(pick) = self.picks.iter_mut().find(|p| p.doc == doc) {
             if required {
@@ -67,6 +82,8 @@ impl State {
         }
     }
 }
+
+/// Shared context for rendering different candidate selections against the same budget.
 struct Fitter<'a> {
     index: &'a Index,
     req: &'a Resolved,
@@ -74,6 +91,7 @@ struct Fitter<'a> {
     incomplete: bool,
 }
 impl Fitter<'_> {
+    /// Convert a body byte range to a citation with inclusive source line numbers.
     fn item(&self, pick: &Pick) -> Value {
         let d = &self.index.docs[pick.doc];
         let empty = Hit::default();
@@ -98,6 +116,9 @@ impl Fitter<'_> {
         }
         item
     }
+
+    /// Serialize a trial selection, dropping optional omission samples before rejecting it.
+    /// Token budgets still enforce the absolute byte ceiling.
     fn fit(&self, state: &State) -> Option<Rendered> {
         let req = self.req;
         let ceiling = if req.budget.tokenizer.is_some() {
@@ -179,6 +200,8 @@ impl Fitter<'_> {
             samples = samples.checked_sub(1)?;
         }
     }
+
+    /// Try whole sections before blocks, ordering each group by term overlap and source offset.
     fn excerpts(&self, h: &Hit, terms: &Terms) -> Vec<Range<usize>> {
         let body = &self.index.docs[h.doc].body;
         let indirect = !h.patterns.is_empty() || !h.parents.is_empty();
@@ -208,6 +231,8 @@ impl Fitter<'_> {
         choices
     }
 }
+
+/// Report that no complete evidence group fits the item or output limit.
 fn too_small() -> Error {
     Error::new(
         4,
@@ -216,6 +241,7 @@ fn too_small() -> Error {
     )
 }
 
+/// Build a packet from ranked hits. Required concepts and their obligations must fit in full.
 pub(crate) fn pack(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<Rendered> {
     let fitter = Fitter {
         index,
@@ -226,9 +252,10 @@ pub(crate) fn pack(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<Ren
     admit(&fitter, ranked, None)
 }
 
-// If late omissions overflow the first pass, account for their summary
-// during a second admission pass. A smaller section or a lower-ranked group
-// can then use space that a simple rollback would leave empty.
+/// Try mandatory groups first, then optional hits in rank order.
+///
+/// If the omission summary overflows the first pass, reserve its size on
+/// the second pass. This lets smaller excerpts use the remaining budget.
 fn admit(
     fitter: &Fitter<'_>,
     ranked: &Ranked,

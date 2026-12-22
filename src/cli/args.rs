@@ -1,9 +1,15 @@
+//! Clap definitions shared by argument parsing, generated help and shell completions.
+//!
+//! Clap uses field and variant documentation as CLI help. Regenerate the command
+//! reference when changing user-facing argument descriptions.
+
 use {
     crate::{domain::*, retrieval::Strategy, skill::Target},
     clap::{Args, Parser, Subcommand},
     std::path::PathBuf,
 };
 
+/// Top-level options shared by the openctx subcommands.
 #[derive(Parser)]
 #[command(
     name = "openctx",
@@ -36,6 +42,8 @@ pub(super) struct Cli {
     #[command(subcommand)]
     pub command: Action,
 }
+
+/// Operations dispatched by the CLI after parsing global options.
 #[derive(Subcommand)]
 pub(super) enum Action {
     /// Create a workspace config and an empty knowledge directory.
@@ -101,6 +109,8 @@ pub(super) enum Action {
         action: Skill,
     },
 }
+
+/// Inspect or manage the project-local workflow file.
 #[derive(Subcommand)]
 pub(super) enum Skill {
     /// Print the embedded Markdown exactly.
@@ -122,6 +132,7 @@ pub(super) enum Skill {
     },
 }
 
+/// Optional revisions for adding committed paths to a request.
 #[derive(Args, Default)]
 pub(super) struct Git {
     /// Compare committed paths from this local revision.
@@ -131,6 +142,8 @@ pub(super) struct Git {
     #[arg(long, value_name = "REV", requires = "base")]
     pub head: Option<String>,
 }
+
+/// Bundle scope and eligibility overrides for knowledge queries.
 #[derive(Args)]
 pub(super) struct Filter {
     /// Restrict selection to this bundle alias. Repeatable.
@@ -144,6 +157,7 @@ pub(super) struct Filter {
     pub allow_stale: bool,
 }
 impl Filter {
+    /// Overlay explicitly selected CLI filters on the policy from a request file.
     pub fn apply(self, r: &mut Request) {
         if !self.only.is_empty() {
             r.only = self.only;
@@ -157,6 +171,8 @@ impl Filter {
         }
     }
 }
+
+/// Selection hints and output requirements shared by search and pack.
 #[derive(Args)]
 pub(super) struct Hints {
     #[command(flatten)]
@@ -175,6 +191,7 @@ pub(super) struct Hints {
     pub require_match: bool,
 }
 impl Hints {
+    /// Replace file-provided paths only when the caller supplied path flags.
     pub fn apply(self, r: &mut Request) {
         self.policy.apply(r);
         if !self.paths.is_empty() {
@@ -187,6 +204,7 @@ impl Hints {
     }
 }
 
+/// Inputs for combining a request file with explicit command-line overrides.
 #[derive(Args)]
 pub(super) struct Pack {
     /// Supply a request.v1 object. Use - for stdin.

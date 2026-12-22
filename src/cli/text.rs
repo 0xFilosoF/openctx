@@ -1,3 +1,5 @@
+//! Human-readable views of the structured command reports.
+
 use {
     crate::{domain::*, packet::render::safe},
     std::fmt::Write,
@@ -6,6 +8,8 @@ use {
 fn field(v: &Value) -> String {
     v.as_str().map_or_else(|| v.to_string(), str::to_owned)
 }
+
+/// Choose a display layout by schema and sanitize terminal control characters.
 pub(super) fn report(v: &Value) -> String {
     let mut out = String::new();
     let data = |key: &str| field(&v[key]);

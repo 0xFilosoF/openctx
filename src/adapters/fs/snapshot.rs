@@ -1,3 +1,8 @@
+//! Capture the Markdown inputs for a single index build.
+//!
+//! A second walk checks for concurrent edits. The comparison is best effort,
+//! so strict reproduction still requires an immutable checkout.
+
 use {
     super::*,
     cap_fs_ext::MetadataExt,
@@ -5,6 +10,7 @@ use {
     std::collections::{BTreeMap, BTreeSet},
 };
 
+/// Metadata compared before and after a read and across both directory walks.
 #[derive(PartialEq, Eq)]
 struct Stamp {
     size: u64,
@@ -28,6 +34,7 @@ impl From<&Metadata> for Stamp {
     }
 }
 
+/// Signal a retryable snapshot change to [`scan`].
 fn changed() -> Error {
     Error::new(
         6,
@@ -35,6 +42,8 @@ fn changed() -> Error {
         "Workspace changed during the scan. Retry in a stable checkout.",
     )
 }
+
+/// State shared by all bundle roots in one pass, including the total byte count.
 #[derive(Default)]
 struct Walk {
     stamps: BTreeMap<(String, String), Stamp>,
@@ -45,6 +54,7 @@ struct Walk {
     read: bool,
 }
 impl Walk {
+    /// Record safe entries for link resolution and read only Markdown file contents.
     fn visit(&mut self, dir: Dir, bundle: &Bundle, prefix: &str, limits: &Limits) -> Result<()> {
         let m = dir
             .dir_metadata()
@@ -140,6 +150,8 @@ impl Walk {
         }
         Ok(())
     }
+
+    /// Traverse every configured root. The verification pass skips file contents.
     fn capture(project: &Project, read: bool) -> Result<Self> {
         let mut walk = Self {
             read,
@@ -157,6 +169,9 @@ impl Walk {
         Ok(walk)
     }
 }
+
+/// Compare the walks, then hash the OKF pin, configuration and sorted source records.
+/// Length prefixes keep adjacent fields distinct even when their contents overlap.
 fn once(project: &Project) -> Result<Snapshot> {
     let mut walk = Walk::capture(project, true)?;
     let final_walk = Walk::capture(project, false)?;
@@ -187,6 +202,8 @@ fn once(project: &Project) -> Result<Snapshot> {
         entries: walk.entries,
     })
 }
+
+/// Retry the whole scan once if a file or directory changed during capture.
 pub(crate) fn scan(project: &Project) -> Result<Snapshot> {
     match once(project) {
         Err(e) if e.exit == 6 => once(project),

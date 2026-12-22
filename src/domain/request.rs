@@ -1,3 +1,5 @@
+//! Resolve a `request.v1` object into validated inputs for retrieval and rendering.
+
 use {super::*, std::collections::BTreeSet};
 
 #[derive(
@@ -13,6 +15,7 @@ use {super::*, std::collections::BTreeSet};
     Deserialize,
     clap::ValueEnum,
 )]
+/// Verification levels ordered from unverified to human reviewed for threshold checks.
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Trust {
     #[default]
@@ -21,6 +24,7 @@ pub(crate) enum Trust {
     HumanReviewed,
 }
 
+/// Packet serialization chosen before measuring the output budget.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Format {
@@ -29,6 +33,8 @@ pub(crate) enum Format {
     Json,
 }
 
+/// Wire fields before defaults, path normalization and Git comparison are applied.
+/// Optional fields preserve the distinction between omission and an explicit value.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Request {
@@ -69,6 +75,7 @@ pub(crate) struct Request {
     pub explain: Option<bool>,
 }
 
+/// Eligibility rules shared by direct hits, redirects and required concepts.
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct Policy {
     pub min_trust: Trust,
@@ -76,6 +83,7 @@ pub(crate) struct Policy {
     pub allow_drafts: bool,
 }
 
+/// The maximum serialized output size in bytes or tokens.
 #[derive(Clone, Copy, Debug, Serialize)]
 pub(crate) struct Budget {
     pub unit: &'static str,
@@ -84,6 +92,7 @@ pub(crate) struct Budget {
     pub tokenizer: Option<&'static str>,
 }
 
+/// A request with an evaluation instant, normalized paths and concrete selection policy.
 #[derive(Debug)]
 pub(crate) struct Resolved {
     pub task: String,
@@ -103,9 +112,12 @@ pub(crate) struct Resolved {
 }
 
 impl Resolved {
+    /// Check the requested bundle scope. An empty `only` set includes all aliases.
     pub fn includes(&self, alias: &str) -> bool {
         self.only.is_empty() || self.only.contains(alias)
     }
+
+    /// Reject required IDs outside the selected aliases before ranking.
     pub fn check_scope(&self) -> Result<()> {
         for id in &self.required {
             let alias = id.split_once(':').map_or("", |(alias, _)| alias);
@@ -117,6 +129,8 @@ impl Resolved {
         }
         Ok(())
     }
+
+    /// Fail with `SNAPSHOT_MISMATCH` when a caller pinned a different knowledge snapshot.
     pub fn verify(&self, snapshot: &str) -> Result<()> {
         if self
             .expect_snapshot
@@ -133,6 +147,7 @@ impl Resolved {
     }
 }
 
+/// Use the supplied clock only when the request omits its evaluation instant.
 pub(crate) fn parse_time(value: Option<&str>, now: OffsetDateTime) -> Result<OffsetDateTime> {
     value.map_or(Ok(now), |s| {
         instant(s)
@@ -141,12 +156,16 @@ pub(crate) fn parse_time(value: Option<&str>, now: OffsetDateTime) -> Result<Off
 }
 
 impl Request {
+    /// Start a CLI request with the current wire schema and no selection hints.
     pub fn new() -> Self {
         Self {
             schema: "request.v1".into(),
             ..Self::default()
         }
     }
+
+    /// Merge explicit and committed paths, apply workspace defaults and validate budgets.
+    /// Token budgeting requires the optional feature and excludes a byte limit.
     pub fn resolve(
         self,
         cfg: &Config,
@@ -255,8 +274,8 @@ impl Request {
     }
 }
 
-// Missing fields select defaults. An explicitly supplied null is not a value
-// of any request.v1 field, including requests nested in evaluation cases.
+/// Reject explicit `null` while allowing omitted fields to select defaults.
+/// The same rule applies to requests nested in evaluation cases.
 fn present_value<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(
     d: D,
 ) -> std::result::Result<Option<T>, D::Error> {

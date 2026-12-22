@@ -9,6 +9,8 @@ The pinned contributor toolchain is Rust 1.94.0 with Clippy and rustfmt. Ordinar
 ```sh
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features --document-private-items
 cargo test --locked
 cargo test --locked --all-features
 cargo build --locked
@@ -17,6 +19,10 @@ diff -ru schemas/v1 target/generated/schemas/v1
 diff -u docs/cli.md target/generated/docs/cli.md
 scripts/verify.sh
 ```
+
+Open `target/doc/openctx/index.html` to review the documentation. Use `//!` for module responsibilities and `///` for item contracts and examples. The second documentation build includes internal modules. Run `cargo test --locked --doc` to check the examples.
+
+Use a single `name.rs` file for a module with no separate child files. Keep `name/mod.rs` for directories that group multiple source files. Update the [package allowlist](compat/package-files.txt) when moving source files.
 
 The generator also writes Bash, Fish, PowerShell and Zsh completions under `target/generated/completions`. Review generated diffs, then copy changed contracts and help into the source tree. The verification script uses Python 3 and standard Unix tools for contributor checks. See [evaluation](docs/evaluation.md) and [OKF maintenance](compat/README.md) for additional jobs.
 

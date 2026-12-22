@@ -1,3 +1,8 @@
+//! Project discovery and bounded file access through directory handles.
+//!
+//! After opening the starting directory, descend into each bundle one
+//! component at a time. Both the scanner and writers use these checks.
+
 mod snapshot;
 mod write;
 use {
@@ -17,16 +22,19 @@ pub(crate) use {
     write::{init, skill_file},
 };
 
+/// The directory anchoring relative paths and its validated configuration.
 pub(crate) struct Project {
     pub root: PathBuf,
     pub config: Config,
 }
 
+/// Open a starting directory selected by the caller or configuration discovery.
 fn ambient(path: &Path) -> Result<Dir> {
     Dir::open_ambient_dir(path, ambient_authority())
         .map_err(|e| Error::io("Cannot open workspace", e))
 }
 
+/// Inspect an entry without following links. Only a missing entry yields `None`.
 fn metadata(parent: &Dir, name: &str) -> Result<Option<Metadata>> {
     match parent.symlink_metadata(name) {
         Ok(m) => Ok(Some(m)),
@@ -34,6 +42,8 @@ fn metadata(parent: &Dir, name: &str) -> Result<Option<Metadata>> {
         Err(e) => Err(Error::io("Cannot inspect workspace entry", e)),
     }
 }
+
+/// Recognize symbolic links and Windows reparse points before opening an entry.
 fn linked(meta: &Metadata) -> bool {
     #[cfg(windows)]
     {
@@ -44,6 +54,8 @@ fn linked(meta: &Metadata) -> bool {
     }
     meta.file_type().is_symlink()
 }
+
+/// Descend from `parent` without following links, optionally creating missing directories.
 fn directory(parent: &Dir, path: &str, create: bool) -> Result<Dir> {
     let mut dir = parent
         .try_clone()
@@ -71,6 +83,8 @@ fn directory(parent: &Dir, path: &str, create: bool) -> Result<Dir> {
     }
     Ok(dir)
 }
+
+/// Open a regular file and check the handle before reading its contents.
 fn open(parent: &Dir, name: &str) -> Result<cap_std::fs::File> {
     let mut opts = OpenOptions::new();
     opts.read(true).follow(FollowSymlinks::No);
@@ -86,6 +100,7 @@ fn open(parent: &Dir, name: &str) -> Result<cap_std::fs::File> {
     Ok(file)
 }
 
+/// Read one byte past the limit to distinguish overflow from an exact fit.
 fn bounded(reader: impl Read, max: usize) -> Result<Vec<u8>> {
     let mut data = Vec::new();
     reader
@@ -97,6 +112,8 @@ fn bounded(reader: impl Read, max: usize) -> Result<Vec<u8>> {
     }
     Ok(data)
 }
+
+/// Read bounded UTF-8 input from a file, or from stdin when `path` is `-`.
 pub(crate) fn read_input(path: &Path, max: usize) -> Result<String> {
     let bytes = if path == Path::new("-") {
         bounded(io::stdin().lock(), max)?
@@ -113,6 +130,7 @@ pub(crate) fn read_input(path: &Path, max: usize) -> Result<String> {
     String::from_utf8(bytes).map_err(|_| Error::usage("Supply a UTF-8 input file."))
 }
 
+/// Separate the file name from its parent, using the current directory for bare names.
 fn parent_name(path: &Path) -> Result<(&Path, &str)> {
     let name = path
         .file_name()
@@ -124,6 +142,9 @@ fn parent_name(path: &Path) -> Result<(&Path, &str)> {
         .unwrap_or(Path::new("."));
     Ok((dir, name))
 }
+
+/// Resolve a bundle override, explicit configuration or nearest ancestor configuration.
+/// Automatic discovery checks the directory containing `.git` before stopping.
 pub(crate) fn discover(
     cwd: &Path,
     explicit: Option<&Path>,

@@ -1,3 +1,8 @@
+//! Translate process arguments into application calls and route output to the correct stream.
+//!
+//! [`pack_args`] combines request input and flags. [`dispatch`] returns a rendered
+//! result or a structured error for [`run`] to write.
+
 mod args;
 mod text;
 use {
@@ -21,11 +26,20 @@ use {
     time::OffsetDateTime,
 };
 
-/// The parser is also the source of the generated command reference.
+/// Build the [`clap::Command`] used by [`run`] without parsing any arguments.
+///
+/// Use it to inspect the available commands or generate help and completions.
+///
+/// ```
+/// let cli = openctx::command();
+/// let pack = cli.find_subcommand("pack").unwrap();
+/// assert!(pack.get_arguments().any(|arg| arg.get_long() == Some("request")));
+/// ```
 pub fn command() -> clap::Command {
     Cli::command()
 }
 
+/// Resolve a file against the selected working directory and preserve `-` for stdin.
 fn read(cwd: &Path, path: PathBuf, limit: usize) -> Result<String> {
     fs::read_input(
         &if path == Path::new("-") {
@@ -37,6 +51,8 @@ fn read(cwd: &Path, path: PathBuf, limit: usize) -> Result<String> {
     )
 }
 
+/// Apply explicit flags over a request file and reserve stdin for at most one input.
+/// The selected output format also governs subsequent error reporting.
 fn pack_args(args: Pack, cwd: &Path, report_json: &mut bool) -> Result<Request> {
     let stdin = Some(Path::new("-"));
     if args.request.as_deref() == stdin && args.task_file.as_deref() == stdin {
@@ -72,12 +88,15 @@ fn pack_args(args: Pack, cwd: &Path, report_json: &mut bool) -> Result<Request> 
     r.tokenizer = args.tokenizer.or(r.tokenizer);
     Ok(r)
 }
+
+/// Rendered output and its measured size for `--stats`.
 struct Output {
     bytes: String,
     size: usize,
     unit: &'static str,
 }
 impl Output {
+    /// Measure a non-packet response in bytes, including any trailing newline.
     fn new(bytes: String) -> Self {
         Self {
             size: bytes.len(),
@@ -85,6 +104,8 @@ impl Output {
             unit: "bytes",
         }
     }
+
+    /// Serialize a command report for machine consumption or terminal display.
     fn report(value: Value, json: bool) -> Self {
         Self::new(if json {
             json_line(&value)
@@ -93,6 +114,8 @@ impl Output {
         })
     }
 }
+
+/// Validate command-specific inputs and load a workspace only when the command needs one.
 fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Output> {
     let cwd = std::env::current_dir()
         .map_err(|e| Error::io("Cannot open current directory", e))?
@@ -237,6 +260,7 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
     Ok(Output::report(value, json))
 }
 
+/// Write a diagnostic to stderr and return the error's assigned exit status.
 fn fail(error: Error, json: bool) -> ExitCode {
     let data = if json {
         json_line(&error)
@@ -250,6 +274,19 @@ fn fail(error: Error, json: bool) -> ExitCode {
     let _ = io::stderr().lock().write_all(data.as_bytes());
     ExitCode::from(error.exit)
 }
+
+/// Run the CLI with the program name as the first argument.
+///
+/// Commands use the current working directory and process streams. Results go
+/// to stdout and errors to stderr. The caller receives the exit code and
+/// decides when to terminate the process. Use [`Workspace::pack`] to receive a
+/// packet directly as a string.
+///
+/// ```no_run
+/// fn main() -> std::process::ExitCode {
+///     openctx::run(std::env::args_os())
+/// }
+/// ```
 pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
     let now = OffsetDateTime::now_utc();
     let started = Instant::now();

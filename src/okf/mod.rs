@@ -1,3 +1,8 @@
+//! Interpret the pinned OKF profile and the selection extensions used by openctx.
+//!
+//! [`read`] processes root indexes before concept files. Each [`Reader`] collects
+//! findings for one source and resolves references against the captured entry set.
+
 mod links;
 mod markdown;
 mod yaml;
@@ -10,6 +15,7 @@ use {
     time::OffsetDateTime,
 };
 
+/// A qualified Markdown concept with parsed text, selection metadata and local references.
 pub(crate) struct Concept {
     pub id: String,
     pub alias: String,
@@ -20,19 +26,23 @@ pub(crate) struct Concept {
     pub metadata: Value,
     pub status: String,
     pub trust: Trust,
+    /// `None` means no deadline. `Some(None)` records a malformed `stale_after` value.
     pub deadline: Option<Option<OffsetDateTime>>,
     pub attestation: &'static str,
     pub sources: Vec<Value>,
     pub body: markdown::Body,
     pub patterns: Vec<(String, GlobMatcher)>,
     pub roles: Vec<String>,
+    /// Mandatory references that must accompany this concept when it is selected.
     pub requires: Vec<String>,
     pub invalid_requires: bool,
+    /// Ordinary outbound links available for optional graph expansion.
     pub edges: BTreeSet<String>,
     pub replacement: Option<String>,
     pub warnings: Vec<Diagnostic>,
 }
 impl Concept {
+    /// Classify the deadline at the request instant. Equality counts as stale.
     pub fn freshness(&self, now: OffsetDateTime) -> &'static str {
         match self.deadline {
             None => "no_deadline",
@@ -41,6 +51,8 @@ impl Concept {
             Some(Some(_)) => "fresh",
         }
     }
+
+    /// Return each configured glob that matches at least one requested code path.
     pub fn matched(&self, paths: &BTreeSet<String>) -> Vec<String> {
         self.patterns
             .iter()
@@ -48,6 +60,8 @@ impl Concept {
             .map(|(s, _)| s.clone())
             .collect()
     }
+
+    /// Prepare metadata for `get`, including computed policy fields and redactions.
     pub fn projection(&self, now: OffsetDateTime) -> Value {
         let mut data = self.metadata.clone();
         data["status"] = json!(self.status);
@@ -59,6 +73,8 @@ impl Concept {
     }
 }
 
+/// Mask known credential keys recursively and sanitize resource references.
+/// Free-form text can still contain sensitive information.
 fn redact(v: &mut Value) {
     match v {
         Value::Array(a) => a.iter_mut().for_each(redact),
@@ -89,13 +105,18 @@ fn redact(v: &mut Value) {
         _ => {}
     }
 }
+
+/// Treat null, empty strings and empty arrays as missing metadata.
 fn present(v: &Value) -> bool {
     !(v.is_null() || v.as_str() == Some("") || v.as_array().is_some_and(Vec::is_empty))
 }
+
+/// Require nonblank text while retaining its original whitespace.
 fn string(v: &Value) -> Option<&str> {
     v.as_str().filter(|s| !s.trim().is_empty())
 }
 
+/// Per-file interpretation state, including legacy link handling and pending warnings.
 struct Reader<'a> {
     source: &'a Source,
     entries: &'a BTreeSet<(String, String)>,
@@ -121,6 +142,8 @@ impl Reader<'_> {
             message,
         ))
     }
+
+    /// Convert a local Markdown reference to a qualified ID and flag missing targets.
     fn target(&mut self, raw: &str, field: bool, line: usize) -> Option<String> {
         let s = self.source;
         match links::resolve(self.entries, &s.alias, &s.path, raw, field && self.legacy) {
@@ -138,6 +161,9 @@ impl Reader<'_> {
             }
         }
     }
+
+    /// Choose the strongest valid verification since generation.
+    /// A malformed generation time suppresses upgrades because event order is unknown.
     fn trust(&mut self, data: &Value) -> Trust {
         let generated = &data["generated"];
         let mut suppress = false;
@@ -184,6 +210,8 @@ impl Reader<'_> {
         }
         trust
     }
+
+    /// Read a bounded list of strings. Distinguish an absent extension from an invalid one.
     fn extension(&mut self, data: &Value, key: &str) -> Option<Vec<String>> {
         let Some(v) = data.get(key) else {
             return Some(vec![]);
@@ -198,6 +226,7 @@ impl Reader<'_> {
         None
     }
 
+    /// Interpret one document, compile path rules and validate links within the edge limit.
     fn concept(&mut self, doc: yaml::Document<'_>, limit: usize) -> Result<Option<Concept>> {
         let s = self.source;
         let mut data = doc.front.unwrap_or_default();
@@ -414,12 +443,16 @@ impl Reader<'_> {
     }
 }
 
+/// Parsed concepts, bundle metadata and findings before indexing.
 #[derive(Default)]
 pub(crate) struct Corpus {
     pub docs: Vec<Concept>,
     pub findings: Vec<Diagnostic>,
     pub bundles: BTreeMap<String, Value>,
 }
+
+/// Read bundle versions first so each concept uses the correct link rules.
+/// Reserved indexes and logs contribute checks and metadata but never become hits.
 pub(crate) fn read(snapshot: &Snapshot, limits: &Limits) -> Result<Corpus> {
     let mut corpus = Corpus::default();
     let roots = |s: &&Source| s.path == "index.md";

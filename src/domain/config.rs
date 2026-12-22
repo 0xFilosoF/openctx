@@ -1,8 +1,13 @@
+//! Parse workspace configuration and validate resource limits before scanning.
+
 use {super::*, std::collections::BTreeSet};
 
+/// Absolute byte ceiling for a packet, including when a token limit is active.
 pub(crate) const MAX_BYTES: usize = 1 << 20;
+/// Maximum size of the UTF-8 task text in bytes.
 pub(crate) const TASK_LIMIT: usize = 64 << 10;
 
+/// A versioned `openctx.toml` with bundle roots, query defaults and scan limits.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Config {
@@ -14,6 +19,7 @@ pub(crate) struct Config {
     pub limits: Limits,
 }
 
+/// An alias for a root directory relative to the workspace.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Bundle {
@@ -22,6 +28,7 @@ pub(crate) struct Bundle {
 }
 
 impl Bundle {
+    /// Convert a bundle-relative path into the workspace path used in citations.
     pub fn file(&self, local: &str) -> String {
         if self.root == "." {
             local.to_owned()
@@ -31,6 +38,7 @@ impl Bundle {
     }
 }
 
+/// Policy and budget defaults applied when a request omits a field.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Selection {
@@ -54,6 +62,8 @@ impl Default for Selection {
         }
     }
 }
+
+/// Resource ceilings for scanning, parsing and graph construction.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Limits {
@@ -76,6 +86,7 @@ impl Default for Limits {
 }
 
 impl Config {
+    /// Construct the implicit `local` bundle used by `--bundle`.
     pub fn single(root: String) -> Self {
         Self {
             schema: 1,
@@ -87,6 +98,9 @@ impl Config {
             limits: Limits::default(),
         }
     }
+
+    /// Validate the schema, reject overlapping roots and bound the requested limits.
+    /// Physical directory identities are checked separately during the scan.
     pub fn parse(text: &str) -> Result<Self> {
         let mut cfg: Self = toml::from_str(text).map_err(|e: toml::de::Error| {
             let pos = e.span().map_or(0, |s| s.start);
@@ -168,6 +182,7 @@ impl Config {
     }
 }
 
+/// Canonicalize a configured relative root lexically, preserving `.` for the workspace.
 pub(crate) fn normalize_root(raw: &str) -> Result<String> {
     if raw == "." || raw == "./" {
         return Ok(".".to_owned());
