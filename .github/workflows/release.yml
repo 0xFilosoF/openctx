@@ -12,13 +12,18 @@ jobs:
   preflight:
     if: github.ref == 'refs/heads/main' && inputs.commit == github.sha
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.artifact.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - run: cargo test --locked --all-features
       - run: cargo build --locked && scripts/verify.sh
-      - run: cargo publish --locked --dry-run && scripts/artifact.sh
+      - run: cargo package --locked
+      - run: cargo publish --locked --dry-run
+      - id: artifact
+        run: scripts/artifact.sh
   publish:
     needs: preflight
     environment: crates-io
@@ -36,8 +41,11 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
   smoke:
-    needs: publish
+    needs: [preflight, publish]
     runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
     steps:
-      - run: cargo install openctx --version 0.1.0 --locked
-      - run: openctx version --format json && openctx skill print
+      - run: cargo install openctx --version "=$VERSION" --locked
+      - run: openctx version --format json | jq -e --arg version "$VERSION" 'select(.version == $version)'
+      - run: openctx skill print

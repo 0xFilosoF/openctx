@@ -4,9 +4,22 @@ Task-scoped context selection for OKF bundles in Rust
 
 Give `openctx` a task, changed paths or mandatory rule IDs. It reads local OKF 0.3 Markdown bundles, applies trust and freshness policy, and returns cited evidence that fits a byte or token limit. A coordinator can reproduce the same knowledge snapshot in another session.
 
+## Install
+
+Use Rust 1.94 or newer. Check for an existing executable with `command -v openctx` on Unix or `Get-Command openctx` in PowerShell. Other projects use this name. Check the package owner and use a separate Cargo `--root` to keep installations side by side.
+
+To install a published release from crates.io, run
+
+```sh
+cargo install openctx --locked
+openctx version --format json
+```
+
+To build from a checkout, use `cargo install --path . --locked`. Append `--features tokenizer` to either install command for offline `cl100k_base` token budgets. Installation writes the Cargo executable only. Project setup and Skill installation are separate commands.
+
 ## First local run
 
-This is a source preview of 0.1.0. Use Rust 1.94 or newer. From a checkout, run one command against the included synthetic workspace.
+From the repository root, try the included synthetic workspace without installing the CLI.
 
 ```sh
 cargo run --locked -- -C examples/delivery pack --path src/delivery/send.rs \
@@ -39,21 +52,6 @@ To repeat the pilot, run the held-out comparison. The full strategy must satisfy
 ./target/debug/openctx -C fixtures/eval eval --cases held-out.jsonl \
   --compare --gate --format json
 ```
-
-## Install
-
-Check for an existing executable first with `command -v openctx` on Unix or `Get-Command openctx` in PowerShell. Other projects use this name. Inspect the resolved path and version before changing PATH. A separate Cargo `--root` lets you try this binary alongside another installation.
-
-From the checkout, run `cargo install --path . --locked`. Append `--features tokenizer` to include offline `cl100k_base` support. Installation writes the Cargo executable only. Project setup and Skill installation are separate commands.
-
-After the reviewed release is published, the registry installation commands will be
-
-```sh
-cargo install openctx --locked
-openctx version --format json
-```
-
-For a registry build with token budgets, use `cargo install openctx --locked --features tokenizer` after publication. Check package ownership before installing.
 
 ## Use your own project
 
