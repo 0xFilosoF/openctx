@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "action": {
+      "enum": [
+        "init",
+        "install",
+        "check"
+      ]
+    },
+    "changed": {
+      "type": "boolean"
+    },
+    "files": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "after": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "planned": {
+      "type": "boolean"
+    },
+    "schema": {
+      "const": "skill.v1"
+    }
+  },
+  "required": [
+    "schema",
+    "action",
+    "planned",
+    "changed",
+    "files"
+  ],
+  "title": "openctx skill.v1",
+  "type": "object"
+}

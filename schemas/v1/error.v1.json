@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "code": {
+      "type": "string"
+    },
+    "details": {
+      "type": "object"
+    },
+    "exit": {
+      "maximum": 7,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "message": {
+      "type": "string"
+    },
+    "schema": {
+      "const": "error.v1"
+    }
+  },
+  "required": [
+    "schema",
+    "code",
+    "message",
+    "exit"
+  ],
+  "title": "openctx error.v1",
+  "type": "object"
+}

@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "as_of": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "matches": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "explain": {
+            "additionalProperties": true,
+            "properties": {
+              "exact_micros": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "graph_micros": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "lexical_micros": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "parents": {
+                "items": {
+                  "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "path_micros": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "patterns": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "role_micros": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "terms": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "trust_micros": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "terms",
+              "patterns",
+              "lexical_micros",
+              "exact_micros",
+              "path_micros",
+              "role_micros",
+              "trust_micros",
+              "graph_micros"
+            ],
+            "type": "object"
+          },
+          "freshness": {
+            "enum": [
+              "no_deadline",
+              "fresh",
+              "stale",
+              "malformed"
+            ]
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "enum": [
+                "required",
+                "lexical",
+                "exact",
+                "path",
+                "role",
+                "trust",
+                "graph"
+              ]
+            },
+            "type": "array"
+          },
+          "redirects": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "score_micros": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "trust": {
+            "enum": [
+              "unverified",
+              "machine-confirmed",
+              "human-reviewed"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "trust",
+          "freshness",
+          "score_micros",
+          "reasons"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "outcome": {
+      "enum": [
+        "ok",
+        "empty"
+      ]
+    },
+    "schema": {
+      "const": "search.v1"
+    },
+    "snapshot_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "snapshot_id",
+    "as_of",
+    "outcome",
+    "matches"
+  ],
+  "title": "openctx search.v1",
+  "type": "object"
+}

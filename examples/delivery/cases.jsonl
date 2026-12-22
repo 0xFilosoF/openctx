@@ -1,0 +1,2 @@
+{"schema":"eval-case.v1","id":"delivery-path","as_of":"2026-12-01T00:00:00Z","request":{"schema":"request.v1","paths":["src/delivery/send.rs"],"role":"backend","format":"json"},"relevant":["local:rules/retry"],"must_include":["local:rules/retry"],"forbidden":["local:rules/audit"],"outcome":"ok"}
+{"schema":"eval-case.v1","id":"unknown-term","as_of":"2026-12-01T00:00:00Z","request":{"schema":"request.v1","task":"helicopter","format":"json"},"relevant":[],"must_include":[],"forbidden":["local:rules/retry","local:rules/audit"],"outcome":"empty"}

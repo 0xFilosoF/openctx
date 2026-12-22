@@ -1,0 +1,13 @@
+schema = 1
+
+[[bundles]]
+alias = "ledger"
+root = "ledger"
+
+[[bundles]]
+alias = "stock"
+root = "stock"
+
+[[bundles]]
+alias = "privacy"
+root = "privacy"

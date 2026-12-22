@@ -1,0 +1,82 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test ${{ matrix.os }} / ${{ matrix.rust }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+        rust: [stable]
+        include:
+          - os: ubuntu-24.04
+            rust: 1.94.0
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install ${{ matrix.rust }} --profile minimal
+      - run: cargo +${{ matrix.rust }} test --locked
+      - run: cargo +${{ matrix.rust }} test --locked --all-features
+
+  contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: cargo test --locked --test contracts
+      - run: cargo run --locked --example generate -- target/generated
+      - run: diff -ru schemas/v1 target/generated/schemas/v1 && diff -u docs/cli.md target/generated/docs/cli.md
+      - run: cargo build --locked
+      - run: scripts/verify.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: retrieval-and-completions
+          path: |
+            target/reports/
+            target/generated/completions/
+
+  pin:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: test "$(git config -f .gitmodules submodule.upstream/okf.url)" = "https://github.com/open-knowledge-format/open-knowledge-format.git"
+      - run: git submodule update --init --checkout -- upstream/okf
+      - run: python3 compat/check.py
+
+  safety:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: cargo +stable install --locked cargo-audit cargo-deny
+      - run: cargo deny check
+      - run: cargo audit
+      - run: go install github.com/zricethezav/gitleaks/v8@v8.30.0
+      - run: '"$(go env GOPATH)/bin/gitleaks" dir --redact .'
+
+  artifact:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: cargo fetch --locked
+      - run: cargo package --locked --list
+      - run: cargo package --locked
+      - run: cargo publish --locked --dry-run
+      - run: scripts/artifact.sh

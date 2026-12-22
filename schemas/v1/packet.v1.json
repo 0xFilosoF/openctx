@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "as_of": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "budget": {
+      "additionalProperties": true,
+      "properties": {
+        "limit": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tokenizer": {
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "bytes",
+            "tokens"
+          ]
+        }
+      },
+      "required": [
+        "unit",
+        "limit"
+      ],
+      "type": "object"
+    },
+    "code_base": {
+      "anyOf": [
+        {
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "code_ref": {
+      "anyOf": [
+        {
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "items": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "attestation": {
+            "enum": [
+              "not_applicable",
+              "not_run"
+            ]
+          },
+          "excerpt": {
+            "type": "boolean"
+          },
+          "explain": {
+            "additionalProperties": true,
+            "properties": {
+              "exact_micros": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "graph_micros": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "lexical_micros": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "parents": {
+                "items": {
+                  "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "path_micros": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "patterns": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "role_micros": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "terms": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "trust_micros": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "terms",
+              "patterns",
+              "lexical_micros",
+              "exact_micros",
+              "path_micros",
+              "role_micros",
+              "trust_micros",
+              "graph_micros"
+            ],
+            "type": "object"
+          },
+          "file": {
+            "type": "string"
+          },
+          "freshness": {
+            "enum": [
+              "no_deadline",
+              "fresh",
+              "stale",
+              "malformed"
+            ]
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+            "type": "string"
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "items": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasons": {
+            "items": {
+              "enum": [
+                "required",
+                "lexical",
+                "exact",
+                "path",
+                "role",
+                "trust",
+                "graph"
+              ]
+            },
+            "type": "array"
+          },
+          "redirects": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "score_micros": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "resource": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "resource"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "stale_after": {},
+          "status": {
+            "enum": [
+              "stable",
+              "draft"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "trust": {
+            "enum": [
+              "unverified",
+              "machine-confirmed",
+              "human-reviewed"
+            ]
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "file",
+          "sha256",
+          "lines",
+          "status",
+          "trust",
+          "freshness",
+          "attestation",
+          "sources",
+          "required",
+          "excerpt",
+          "text",
+          "score_micros",
+          "reasons"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "omitted": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "omitted_samples": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "outcome": {
+      "enum": [
+        "ok",
+        "partial",
+        "empty"
+      ]
+    },
+    "policy": {
+      "additionalProperties": true,
+      "properties": {
+        "allow_drafts": {
+          "type": "boolean"
+        },
+        "allow_stale": {
+          "type": "boolean"
+        },
+        "min_trust": {
+          "enum": [
+            "unverified",
+            "machine-confirmed",
+            "human-reviewed"
+          ]
+        }
+      },
+      "required": [
+        "allow_stale",
+        "allow_drafts",
+        "min_trust"
+      ],
+      "type": "object"
+    },
+    "ranking": {
+      "type": "string"
+    },
+    "role": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema": {
+      "const": "packet.v1"
+    },
+    "snapshot_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "outcome",
+    "snapshot_id",
+    "code_ref",
+    "as_of",
+    "ranking",
+    "role",
+    "policy",
+    "budget",
+    "items",
+    "omitted",
+    "warnings"
+  ],
+  "title": "openctx packet.v1",
+  "type": "object"
+}

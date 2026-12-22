@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "cases": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "expected": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "results": {
+            "type": "object"
+          },
+          "slice": {
+            "enum": [
+              "task_text",
+              "path_only",
+              "required_only"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "expected",
+          "slice",
+          "results"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "gate": {
+      "additionalProperties": true,
+      "properties": {
+        "enforced": {
+          "type": "boolean"
+        },
+        "failures": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "regressions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "enforced",
+        "passed",
+        "failures",
+        "regressions"
+      ],
+      "type": "object"
+    },
+    "metrics": {
+      "type": "object"
+    },
+    "schema": {
+      "const": "eval.v1"
+    },
+    "snapshot_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "strategies": {
+      "items": {
+        "enum": [
+          "full",
+          "lexical"
+        ]
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "snapshot_id",
+    "strategies",
+    "metrics",
+    "cases",
+    "gate"
+  ],
+  "title": "openctx eval.v1",
+  "type": "object"
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "request.v1",
+  "task": "retry",
+  "paths": ["src/delivery/send.rs"],
+  "role": "backend",
+  "required": [],
+  "as_of": "2026-12-01T00:00:00Z",
+  "max_bytes": 16384,
+  "format": "json",
+  "explain": true
+}

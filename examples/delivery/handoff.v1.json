@@ -1,0 +1,12 @@
+{
+  "schema": "handoff.v1",
+  "task_id": "delivery-review-1",
+  "goal": "Check the identity rule across delivery attempts.",
+  "role": "reviewer",
+  "snapshot_id": "f6d05eeb3667c3f0682de374842bec7687da1d806ee58bc3382cd42744db3ef8",
+  "as_of": "2026-12-01T00:00:00Z",
+  "code_ref": null,
+  "required": ["local:rules/retry"],
+  "write_scope": [],
+  "acceptance": ["Identify the rule and any missing implementation evidence."]
+}

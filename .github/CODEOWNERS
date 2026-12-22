@@ -1,0 +1,11 @@
+/.github/workflows/ @0xFilosoF
+/.github/CODEOWNERS @0xFilosoF
+/schemas/ @0xFilosoF
+/examples/generate.rs @0xFilosoF
+/src/domain/ @0xFilosoF
+/src/retrieval/ @0xFilosoF
+/src/okf/ @0xFilosoF
+/src/packet/ @0xFilosoF
+/compat/ @0xFilosoF
+/.gitmodules @0xFilosoF
+/upstream/okf @0xFilosoF

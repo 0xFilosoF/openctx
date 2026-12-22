@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Reviewed public OKF commit in the two setup examples"
+condition = "AND"
+paths = ['''docs/technical-specification\.md$''']
+regexTarget = "secret"
+regexes = ['''^dfef2d1572aba0f9a1b7d305f6cf02836b62cce1$''']

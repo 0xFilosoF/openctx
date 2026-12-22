@@ -1,0 +1,9 @@
+version = "0.3"
+commit = "dfef2d1572aba0f9a1b7d305f6cf02836b62cce1"
+
+[sha256]
+"SPEC.md" = "a1fcc51be23fce5c1e4e198f0a71af6046a5286503959caa4009311f74fac3f1"
+"skills/okf-generate/SKILL.md" = "ac0b0105b71b300c2c2a75d36846b0aeeb14630d5c4a2db98cec3563ee98d0af"
+"skills/okf-consume/SKILL.md" = "52c247fb545ce0a5441afd6cd45d72410c7a71a0bd12372c9d2c2c23351eba7e"
+"skills/okf-generate/scripts/validate.py" = "7f92df7d6a2118a5b7e5c388aa97de48f6ad31b942abc9e2fc7d344830661f49"
+"skills/okf-consume/scripts/scan.py" = "18b3d9914faa0248ad6d3dff255cd9c27959c819228ed099b5ffb41be7057e6d"

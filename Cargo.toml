@@ -1,0 +1,76 @@
+[package]
+name = "openctx"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+resolver = "3"
+license = "Apache-2.0"
+description = "Task-scoped context selection for AI agents using Open Knowledge Format"
+repository = "https://github.com/0xFilosoF/openctx"
+readme = "README.md"
+keywords = ["okf", "okf-format", "openknowledgeformat", "cli", "agents"]
+categories = ["command-line-utilities", "development-tools"]
+include = [
+  "/Cargo.toml",
+  "/Cargo.lock",
+  "/src/**",
+  "/README.md",
+  "/LICENSE",
+  "/THIRD_PARTY.md",
+  "/CHANGELOG.md",
+  "/skills/openctx-workflow/**",
+  "/compat/okf.lock.toml",
+  "/schemas/v1/**",
+  "/examples/delivery/**",
+]
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "openctx"
+path = "src/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
+
+[features]
+default = []
+tokenizer = ["dep:tiktoken-rs"]
+
+[dependencies]
+cap-std = "=4.0.3"
+cap-fs-ext = "=4.0.3"
+cap-tempfile = "=4.0.3"
+clap = { version = "=4.6.10", features = ["derive"] }
+globset = "=0.4.22"
+hex = "=0.4.3"
+libm = "=0.2.16"
+percent-encoding = "=2.3.2"
+pulldown-cmark = { version = "=0.13.6", default-features = false }
+saphyr-parser = "=0.4.1"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+sha2 = "=0.11.3"
+thiserror = "=2.0.21"
+tiktoken-rs = { version = "=0.12.1", optional = true }
+time = { version = "=0.3.55", features = ["formatting", "parsing", "macros"] }
+toml = "=1.2.3"
+unicode-normalization = "=0.1.26"
+wait-timeout = "=0.2.1"
+
+[dev-dependencies]
+assert_cmd = "=2.2.2"
+clap_complete = "=4.6.12"
+jsonschema = { version = "=0.46.10", default-features = false }
+proptest = "=1.12.0"
+tempfile = "=3.27.0"
+
+[[bench]]
+name = "retrieval"
+harness = false
+
+[profile.release]
+lto = true
+codegen-units = 1

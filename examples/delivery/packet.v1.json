@@ -1,0 +1,43 @@
+{
+  "schema": "packet.v1",
+  "outcome": "ok",
+  "snapshot_id": "f6d05eeb3667c3f0682de374842bec7687da1d806ee58bc3382cd42744db3ef8",
+  "code_ref": null,
+  "as_of": "2026-12-01T00:00:00Z",
+  "ranking": "lexical-v1",
+  "role": "backend",
+  "policy": {"min_trust": "unverified", "allow_drafts": false, "allow_stale": false},
+  "budget": {"unit": "bytes", "limit": 16384},
+  "items": [
+    {
+      "id": "local:rules/retry",
+      "type": "Rule",
+      "title": "Retry",
+      "file": "knowledge/rules/retry.md",
+      "sha256": "f837ecf807e3f667ecbc5e60641e43e3ba51d50305a391842c1d3dae4489d9ed",
+      "lines": [7, 7],
+      "status": "stable",
+      "trust": "unverified",
+      "freshness": "no_deadline",
+      "attestation": "not_applicable",
+      "sources": [],
+      "required": false,
+      "excerpt": false,
+      "text": "Reuse the original event ID on every attempt.",
+      "score_micros": 4453077,
+      "reasons": ["lexical", "exact", "path", "role"],
+      "explain": {
+        "terms": ["retry"],
+        "patterns": ["src/delivery/**"],
+        "lexical_micros": 953077,
+        "exact_micros": 1000000,
+        "path_micros": 2000000,
+        "role_micros": 500000,
+        "trust_micros": 0,
+        "graph_micros": 0
+      }
+    }
+  ],
+  "omitted": {},
+  "warnings": []
+}

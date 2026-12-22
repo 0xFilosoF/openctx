@@ -1,0 +1,13 @@
+{
+  "schema": "result.v1",
+  "task_id": "delivery-review-1",
+  "snapshot_id": "f6d05eeb3667c3f0682de374842bec7687da1d806ee58bc3382cd42744db3ef8",
+  "code_ref": null,
+  "status": "blocked",
+  "findings": ["The rule requires reuse of the original event ID."],
+  "evidence": [{"id": "local:rules/retry", "lines": [7, 7]}],
+  "changes": [],
+  "tests": [],
+  "open_questions": ["Which implementation and test prove the rule?"],
+  "proposed_knowledge": []
+}

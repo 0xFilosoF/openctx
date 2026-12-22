@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "as_of": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "forbidden": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "must_include": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "outcome": {
+      "enum": [
+        "ok",
+        "empty",
+        "partial",
+        "REQUIRED_UNAVAILABLE",
+        "BUDGET_TOO_SMALL",
+        "SNAPSHOT_MISMATCH",
+        "NO_MATCH"
+      ]
+    },
+    "relevant": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "request": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "task": {
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "task"
+          ]
+        },
+        {
+          "properties": {
+            "paths": {
+              "minItems": 1
+            }
+          },
+          "required": [
+            "paths"
+          ]
+        },
+        {
+          "properties": {
+            "required": {
+              "minItems": 1
+            }
+          },
+          "required": [
+            "required"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "budget": [
+          "tokenizer"
+        ],
+        "tokenizer": [
+          "budget"
+        ]
+      },
+      "not": {
+        "required": [
+          "budget",
+          "max_bytes"
+        ]
+      },
+      "properties": {
+        "allow_drafts": {
+          "type": "boolean"
+        },
+        "allow_stale": {
+          "type": "boolean"
+        },
+        "as_of": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "budget": {
+          "maximum": 262144,
+          "minimum": 128,
+          "type": "integer"
+        },
+        "expect_snapshot": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "explain": {
+          "type": "boolean"
+        },
+        "format": {
+          "enum": [
+            "md",
+            "json"
+          ]
+        },
+        "link_depth": {
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "max_bytes": {
+          "maximum": 1048576,
+          "minimum": 512,
+          "type": "integer"
+        },
+        "max_items": {
+          "maximum": 64,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "min_trust": {
+          "enum": [
+            "unverified",
+            "machine-confirmed",
+            "human-reviewed"
+          ]
+        },
+        "only": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "required": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "role": {
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "type": "string"
+        },
+        "schema": {
+          "const": "request.v1"
+        },
+        "task": {
+          "maxLength": 65536,
+          "type": "string"
+        },
+        "tokenizer": {
+          "const": "cl100k_base"
+        }
+      },
+      "required": [
+        "schema"
+      ],
+      "type": "object"
+    },
+    "schema": {
+      "const": "eval-case.v1"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "as_of",
+    "request",
+    "relevant",
+    "must_include",
+    "forbidden",
+    "outcome"
+  ],
+  "title": "openctx eval-case.v1",
+  "type": "object"
+}

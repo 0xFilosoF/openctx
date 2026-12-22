@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "features": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "okf_commit": {
+      "pattern": "^[0-9a-f]{40}$",
+      "type": "string"
+    },
+    "okf_version": {
+      "type": "string"
+    },
+    "ranking": {
+      "type": "string"
+    },
+    "schema": {
+      "const": "version.v1"
+    },
+    "version": {
+      "type": "string"
+    },
+    "wire_version": {
+      "const": 1
+    }
+  },
+  "required": [
+    "schema",
+    "version",
+    "okf_version",
+    "okf_commit",
+    "ranking",
+    "wire_version",
+    "features"
+  ],
+  "title": "openctx version.v1",
+  "type": "object"
+}

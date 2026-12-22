@@ -1,0 +1,3 @@
+[submodule "upstream/okf"]
+	path = upstream/okf
+	url = https://github.com/open-knowledge-format/open-knowledge-format.git
