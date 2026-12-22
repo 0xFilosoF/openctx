@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (Unreleased)
 
 - Added one-command installation of `openctx-workflow`, `okf-consume` and `okf-generate` with `npx skills add`. The two OKF Skills come from the pinned upstream submodule.
 
