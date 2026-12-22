@@ -113,9 +113,51 @@ pub(crate) fn sanitize(resource: &str) -> String {
     resource.into()
 }
 
+/// Sanitize each URL in free text and keep the words around it.
+/// Text that starts with a URL is sanitized as a whole, because a malformed URL
+/// can contain spaces before its credentials.
+pub(crate) fn sanitize_text(text: &str) -> String {
+    let url = |word: &str| word.contains("://") || word.starts_with("//");
+    if text.split_whitespace().next().is_some_and(url) {
+        return sanitize(text);
+    }
+    text.split_inclusive(char::is_whitespace)
+        .map(|part| {
+            let word = part.trim_end();
+            if url(word) {
+                sanitize(word) + &part[word.len()..]
+            } else {
+                part.to_owned()
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use {super::*, proptest::prelude::*};
+
+    #[test]
+    fn free_text_keeps_words_around_urls() {
+        for (raw, clean) in [
+            (
+                "See https://wiki.example/x?page=2 for retries.\nNever retry payments.",
+                "See https://wiki.example/x for retries.\nNever retry payments.",
+            ),
+            (
+                "Ask ops@example.org, runbook https://user:pass@wiki.example/x today",
+                "Ask ops@example.org, runbook [redacted] today",
+            ),
+            (
+                "https://wiki.example/a report?sig=secret",
+                "https://wiki.example/a report",
+            ),
+            ("db://user:pa ss@wiki.example", "[redacted]"),
+        ] {
+            assert_eq!(sanitize_text(raw), clean);
+        }
+    }
+
     proptest! {
         #[test]
         fn resolution_never_escapes(raw in ".{0,180}"){
