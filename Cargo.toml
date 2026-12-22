@@ -63,7 +63,7 @@ wait-timeout = "=0.2.1"
 [dev-dependencies]
 assert_cmd = "=2.2.2"
 clap_complete = "=4.6.12"
-jsonschema = { version = "=0.46.10", default-features = false }
+jsonschema = { version = "=0.66.1", default-features = false }
 proptest = "=1.12.0"
 tempfile = "=3.27.0"
 
