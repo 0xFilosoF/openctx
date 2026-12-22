@@ -8,14 +8,17 @@ permissions:
 
 jobs:
   test:
-    name: Test ${{ matrix.os }} / ${{ matrix.rust }}
+    name: Test ${{ matrix.check_name || matrix.os }} / ${{ matrix.rust }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]
+        os: [ubuntu-24.04, macos-26-intel, windows-latest]
         rust: [stable]
         include:
+          # Keep the required status check stable while using the Intel runner pool.
+          - os: macos-26-intel
+            check_name: macos-latest
           - os: ubuntu-24.04
             rust: 1.94.0
     steps:
