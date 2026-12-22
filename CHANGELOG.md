@@ -4,8 +4,16 @@
 
 ### Upgrading from 0.1.1
 
-- Check consumers that require `outcome: ok`. A packet with an excerpt now reports `partial` even when every requested rule is present. Use each item's `excerpt` flag to identify shortened rules.
-- Run `openctx skill check --target agents` or use `--target claude` for Claude Code. Review local edits before using `openctx skill install --target agents --replace` to update the workflow and add the authoring Skill.
+Install the CLI with `cargo install openctx --version '=0.1.2' --locked`. Append `--features tokenizer` if you use token budgets.
+
+Check consumers that require `outcome` to be `ok`. A packet with an excerpt now reports `partial` even when every requested rule is present. Use each item's `excerpt` flag to identify shortened rules.
+
+If you installed the bundled workflow, run the check for your project. Exit code 7 means a Skill is missing or differs from this build. Back up any local edits before replacing the files.
+
+| Project directory | Check installed Skills | Update both Skills |
+| --- | --- | --- |
+| `.agents/skills` | `openctx skill check --target agents` | `openctx skill install --target agents --replace` |
+| `.claude/skills` | `openctx skill check --target claude` | `openctx skill install --target claude --replace` |
 
 ### Added
 
