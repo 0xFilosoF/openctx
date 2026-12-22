@@ -23,9 +23,38 @@ The coordinator checks the first response and chooses the retry invariant. The s
 
 For a conflict example run `openctx -C fixtures/eval pack --task retention --as-of 2026-12-01T00:00:00Z` at the repository root. Compare the thirty-day guidance with the ninety-day dispute exception. If a worker cannot establish which scope applies, it should return `conflict`, cite both rules and ask the owner to resolve applicability. No implementation evidence or test success is implied.
 
-## Installing the optional workflow
+## Installing agent Skills
+
+### Install all three with npx
+
+Run the following command in the project where the agent will work. It needs Git, Node.js with `npx` and network access. The [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) installs the Skills independently of the Rust executable. We tested `skills@1.12.2`, which requires Node.js 22.20.0 or newer.
+
+```sh
+npx skills add 0xFilosoF/openctx --skill '*' --copy
+```
+
+Choose project scope and the agents you use. For example, to target both Codex and Claude Code, append `--agent codex claude-code`. The quotes keep the shell from expanding `*` into filenames. The `--copy` option writes regular files so `openctx skill check` can verify the workflow in either location. Review any existing local changes before confirming an overwrite.
+
+| Skill | Use it to |
+| --- | --- |
+| [openctx-workflow](../skills/openctx-workflow/SKILL.md) | Select project evidence and coordinate handoffs |
+| okf-consume | Answer questions about a bundle and report trust and freshness |
+| okf-generate | Create, migrate, repair or validate a bundle |
+
+To preview the set, run `npx skills add 0xFilosoF/openctx --list`. To install a subset, replace `'*'` with one or more names from the table.
+
+The installer fetches the [pinned OKF submodule](../compat/okf.lock.toml) automatically from GitHub, including the references and Python helpers for both upstream Skills. Review the helpers before running them. They require Python 3.9 or later and PyYAML.
+
+### Install only the embedded workflow offline
 
 Choose the target in the consuming project. Preview with `openctx skill install --target agents --dry-run` and inspect `openctx skill print` before installing. The local targets receive identical bytes. A mismatch survives until a reviewed `--replace`.
+
+```sh
+openctx skill install --target agents
+openctx skill check --target agents
+```
+
+The Rust CLI installs and checks only `openctx-workflow`. It never fetches OKF. Use `--target claude` for Claude Code.
 
 | Intended host | Target or delivery | Client discovery and routing |
 | --- | --- | --- |
@@ -35,7 +64,7 @@ Choose the target in the consuming project. Preview with `openctx skill install 
 | Claude Code | `claude` in `.claude/skills/openctx-workflow/SKILL.md` | Untested |
 | Shell-free chat | Authorized `openctx pack --format md` export | Untested |
 
-The CLI installer and byte checks have automated coverage. Client version, model, duplicate discovery and precedence require separate trials. Install only the chosen location until duplicate precedence has been tested. Inspect host instructions, including any CLAUDE.md, first. Do not copy upstream reference scripts into a project Skill directory.
+The CLI installer and byte checks have automated coverage. Client version, model, duplicate discovery and precedence require separate trials. If a client scans both directories, install to one location until you have tested precedence. Inspect host instructions, including any CLAUDE.md, first.
 
 Suggested addition for manual review in the consuming project's agent instructions
 

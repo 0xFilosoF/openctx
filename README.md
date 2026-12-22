@@ -17,6 +17,18 @@ openctx version --format json
 
 To build from a checkout, use `cargo install --path . --locked`. Append `--features tokenizer` to either install command for offline `cl100k_base` token budgets. Installation writes the Cargo executable only. Project setup and Skill installation are separate commands.
 
+### Install all three agent Skills
+
+Run this in your project with Git and Node.js installed. Choose your agent and project scope when prompted.
+
+```sh
+npx skills add 0xFilosoF/openctx --skill '*' --copy
+```
+
+This installs `openctx-workflow` for task handoffs, `okf-consume` for reading bundles and `okf-generate` for authoring and validation. The [Skills CLI](https://github.com/vercel-labs/skills) fetches both OKF Skills from the pinned upstream revision automatically.
+
+Run `npx skills add 0xFilosoF/openctx --list` to preview the set. See [agent selection and offline installation](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#installing-agent-skills).
+
 ## First local run
 
 From the repository root, try the included synthetic workspace without installing the CLI.
