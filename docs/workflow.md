@@ -215,3 +215,7 @@ the workflow instructions and received the rule via one CLI call per
 checkout before the first edit. No MCP tools were exposed. Removal after
 each setup left the original workspace, knowledge and synthetic edited file.
 No model API, private task, client credential or host profile was used.
+
+## After the implementation lands
+
+Use [the proposal workflow](review.md) to review cited decisions and prepare a separate knowledge change. The CLI leaves approval and publication to the maintainer.

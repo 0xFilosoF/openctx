@@ -134,6 +134,24 @@ pub(super) enum Action {
         #[command(flatten)]
         git: Git,
     },
+    /// Prepare a read-only review handoff for changed code and cited decisions.
+    Propose {
+        #[arg(long = "path", value_name = "FILE")]
+        paths: Vec<String>,
+        #[command(flatten)]
+        git: Git,
+        /// Pin the full code commit for a path-only handoff.
+        #[arg(long, value_name = "COMMIT", conflicts_with = "base")]
+        code_ref: Option<String>,
+        /// Add a rule selected by the reviewer, including a drift finding.
+        #[arg(long = "rule", value_name = "ID")]
+        rules: Vec<String>,
+        /// Read a proposal-evidence.v1 file, or - for stdin.
+        #[arg(long, value_name = "FILE")]
+        evidence: Option<PathBuf>,
+        #[arg(long, value_name = "SHA256")]
+        expect_snapshot: Option<String>,
+    },
     /// Measure retrieval and delivery on fixed JSONL cases.
     Eval {
         #[arg(long, value_name = "FILE")]

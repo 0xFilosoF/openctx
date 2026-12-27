@@ -50,3 +50,21 @@ which behavior to protect. Never invent examples inside a real bundle.
 7. Describe the code on the main branch. When a rule follows from a code change,
    update it after that change is merged, in a separate pull request or a later CI
    step. Leave the edit for human review.
+
+## Propose from implementation evidence
+
+- Run openctx propose with --base and --head after the implementation lands.
+  For the first draft use --path. Supply --code-ref for a known full commit.
+  Save the JSON report outside the roots. A path match establishes review scope.
+- Inspect authorized tests, the diff, ADRs, benchmarks and decision notes.
+  Cite a label, path and inclusive source lines for each decision. Record
+  contrary evidence and rejected alternatives. Send a proposal-evidence.v1
+  file through --evidence using the exact snapshot, paths and code revision.
+  Resolve conflicts with the owner. A reviewer can override the action with
+  a cited reason. Stop on changed inputs. Never copy session transcripts.
+- On a separate review branch create a draft at a free ID. Keep the existing
+  stable file intact until approval. Preserve unknown fields when amending.
+  Remove old verification from changed claims. Confirm the proposed draft
+  using --allow-drafts and --require, then repeat strict checks and the
+  targeted pack with ordinary policy after approval. Keep the patch private
+  until authorized. Never publish or approve it yourself.

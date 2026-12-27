@@ -9,6 +9,7 @@
 - `add`, `remove` and `status` manage project-local settings and both Skills for Codex, Claude Code, OpenCode and pi. Use `--dry-run` to inspect writes. Codex and Claude Code can run the pre-edit fallback.
 - A contributor trial runner measures evidence delivery across five arms and accepts a private, independently scored session driver.
 - Evaluation distinguishes ID coverage, full text and unobserved application.
+- `propose` prepares a read-only handoff for cited decisions, alternatives and reviewer overrides.
 
 ### Changed
 

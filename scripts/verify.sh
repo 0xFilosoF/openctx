@@ -20,3 +20,4 @@ cmp tests/golden/delivery.json target/reports/delivery.json
 python3 scripts/test_trials.py
 python3 scripts/trials.py > target/reports/trials.json
 cargo run --locked --example validate -- target/reports/delivery.json target/reports/development.json target/reports/held-out.json target/reports/trials.json
+scripts/check-proposal.sh

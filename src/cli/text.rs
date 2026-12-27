@@ -147,6 +147,32 @@ pub(super) fn report(v: &Value) -> String {
                 }
             }
         }
+        Some("proposal.v1") => {
+            writeln!(
+                out,
+                "Review · snapshot {} · commit {}",
+                data("snapshot_id"),
+                data("code_ref")
+            )
+            .unwrap();
+            for item in v["proposals"].as_array().into_iter().flatten() {
+                writeln!(
+                    out,
+                    "{}  {}  {}  {}",
+                    field(&item["id"]),
+                    field(&item["action"]),
+                    field(&item["state"]),
+                    field(&item["owner"])
+                )
+                .unwrap();
+                for q in item["open_questions"].as_array().into_iter().flatten() {
+                    writeln!(out, "  {}", field(q)).unwrap()
+                }
+            }
+            for q in v["open_questions"].as_array().into_iter().flatten() {
+                writeln!(out, "{}", field(q)).unwrap()
+            }
+        }
         Some("eval.v1") => writeln!(
             out,
             "Gate {}\n{}",
