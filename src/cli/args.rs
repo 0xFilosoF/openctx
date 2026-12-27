@@ -7,6 +7,7 @@ use {
     crate::{
         domain::*,
         retrieval::Strategy,
+        setup::Agent,
         skill::{Guide, Target},
     },
     clap::{Args, Parser, Subcommand},
@@ -50,6 +51,37 @@ pub(super) struct Cli {
 /// Operations dispatched by the CLI after parsing global options.
 #[derive(Subcommand)]
 pub(super) enum Action {
+    /// Connect a project agent and check the first eligible rule.
+    Add {
+        #[arg(value_enum)]
+        agent: Agent,
+        /// Select an existing relative knowledge directory on first setup.
+        #[arg(long, value_name = "DIR")]
+        root: Option<String>,
+        /// Install the CLI route without MCP.
+        #[arg(long)]
+        no_mcp: bool,
+        /// Skip project hooks.
+        #[arg(long)]
+        no_hooks: bool,
+        /// Preview all changes without writing files.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Remove unchanged owned entries and keep all project knowledge.
+    Remove {
+        #[arg(value_enum)]
+        agent: Agent,
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Read one supported PreToolUse or PostToolUse event from stdin.
+    Hook {
+        #[arg(value_enum)]
+        agent: Agent,
+    },
+    /// Inspect project configuration, managed entries and local lookup health.
+    Status,
     /// Create a workspace config and an empty knowledge directory.
     Init {
         #[arg(long, default_value = "knowledge", value_name = "DIR")]

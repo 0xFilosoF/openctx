@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "action": {
+      "enum": [
+        "add",
+        "remove",
+        "status"
+      ]
+    },
+    "agent": {
+      "anyOf": [
+        {
+          "enum": [
+            "codex",
+            "claude",
+            "opencode",
+            "pi"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bundles": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "alias",
+          "root"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "capabilities": {
+      "items": {
+        "enum": [
+          "reader",
+          "author",
+          "mcp",
+          "hooks"
+        ]
+      },
+      "type": "array"
+    },
+    "changed": {
+      "type": "boolean"
+    },
+    "changes": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "create_directory": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "clients": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "additionalProperties": {
+              "enum": [
+                "missing",
+                "configured",
+                "verified",
+                "degraded",
+                "unsupported",
+                "disabled"
+              ]
+            },
+            "type": "object"
+          },
+          "state": {
+            "enum": [
+              "missing",
+              "configured",
+              "degraded"
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "eligible_rules": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "next_action": {
+      "type": "string"
+    },
+    "planned": {
+      "type": "boolean"
+    },
+    "preserved": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "setup.v1"
+    },
+    "state": {
+      "enum": [
+        "missing",
+        "configured",
+        "degraded",
+        "verified"
+      ]
+    },
+    "verified_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "workspace": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "action",
+    "agent",
+    "workspace",
+    "bundles",
+    "state",
+    "planned",
+    "changed",
+    "changes",
+    "clients",
+    "capabilities",
+    "eligible_rules",
+    "verified_id",
+    "preserved",
+    "next_action"
+  ],
+  "title": "openctx setup.v1",
+  "type": "object"
+}

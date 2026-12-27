@@ -24,7 +24,7 @@ impl Guide {
     }
 
     /// Directory name, which clients expect to equal the Skill name.
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Workflow => "openctx-workflow",
             Self::Author => "openctx-author",

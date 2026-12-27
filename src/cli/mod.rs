@@ -12,6 +12,7 @@ use {
         domain::*,
         eval,
         packet::render,
+        setup::{self, Operation},
         skill,
     },
     args::*,
@@ -136,7 +137,13 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
     }
     if matches!(
         cli.command,
-        Action::Init { .. } | Action::Version | Action::Skill { .. }
+        Action::Init { .. }
+            | Action::Add { .. }
+            | Action::Remove { .. }
+            | Action::Hook { .. }
+            | Action::Status
+            | Action::Version
+            | Action::Skill { .. }
     ) && (cli.config.is_some() || cli.bundle.is_some() || cli.as_of.is_some())
     {
         return Err(Error::usage(
@@ -183,6 +190,30 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
                 .collect();
             json!({"schema":"version.v1","version":env!("CARGO_PKG_VERSION"),"okf_version":pin.version,"okf_commit":pin.commit,"ranking":RANKING,"wire_version":1,"features":features})
         }
+        Action::Add {
+            agent,
+            root,
+            no_mcp,
+            no_hooks,
+            dry_run,
+        } => setup::run(
+            &cwd,
+            Operation::Add {
+                agent,
+                root,
+                no_mcp,
+                no_hooks,
+            },
+            dry_run,
+            now,
+        )?,
+        Action::Remove { agent, dry_run } => {
+            setup::run(&cwd, Operation::Remove(agent), dry_run, now)?
+        }
+        Action::Hook { agent } => {
+            return Ok(Output::new(json_line(&setup::hook::handle(agent, cwd))));
+        }
+        Action::Status => setup::run(&cwd, Operation::Status, false, now)?,
         Action::Init { root, dry_run } => fs::init(&cwd, &root, dry_run)?,
         Action::Skill { action } => match action {
             Skill::Print { skill } => {

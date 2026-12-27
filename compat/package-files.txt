@@ -28,12 +28,14 @@ schemas/v1/packet.v1.json
 schemas/v1/request.v1.json
 schemas/v1/result.v1.json
 schemas/v1/search.v1.json
+schemas/v1/setup.v1.json
 schemas/v1/skill.v1.json
 schemas/v1/version.v1.json
 skills/openctx-author/SKILL.md
 skills/openctx-workflow/SKILL.md
 src/adapters/fs/mod.rs
 src/adapters/fs/snapshot.rs
+src/adapters/fs/transaction.rs
 src/adapters/fs/write.rs
 src/adapters/git.rs
 src/adapters/mcp/mod.rs
@@ -59,4 +61,7 @@ src/packet/mod.rs
 src/packet/render.rs
 src/retrieval/mod.rs
 src/retrieval/rank.rs
+src/setup/hook.rs
+src/setup/mod.rs
+src/setup/settings.rs
 src/skill.rs

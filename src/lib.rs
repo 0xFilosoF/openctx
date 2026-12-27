@@ -37,7 +37,7 @@
 //!
 //! The [CLI](https://github.com/0xFilosoF/openctx/blob/main/docs/cli.md) and
 //! [v1 wire formats](https://github.com/0xFilosoF/openctx/tree/main/schemas/v1)
-//! are stable within the 0.1 series. The Rust API serves the binary, tests and
+//! retain their 0.1 input semantics. The Rust API serves the binary, tests and
 //! benchmarks and may change between patch releases.
 //!
 //! # Cargo features
@@ -62,6 +62,7 @@ mod index;
 mod okf;
 mod packet;
 mod retrieval;
+mod setup;
 mod skill;
 
 pub use {

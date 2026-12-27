@@ -6,6 +6,11 @@
 
 - Optional workspace policies require complete rules and a minimum trust level for matching paths. Use `pack --explain` to see their origins.
 - A read-only local `openctx mcp` server offers pack, search, get and impact over stdio.
+- `add`, `remove` and `status` manage project-local settings and both Skills for Codex, Claude Code, OpenCode and pi. Use `--dry-run` to inspect writes. Codex and Claude Code can run the pre-edit fallback.
+
+### Changed
+
+- The reader Skill requests evidence before work in a new scope. The author Skill starts with a sourced draft and explicit uncertainty. Back up hand edits before replacing a 0.1 installation.
 
 ## 0.1.2
 

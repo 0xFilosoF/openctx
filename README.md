@@ -15,9 +15,36 @@ cargo install openctx --locked
 openctx version --format json
 ```
 
-To build from a checkout, use `cargo install --path . --locked`. Append `--features tokenizer` to either install command for offline `cl100k_base` token budgets. Installation writes the Cargo executable only. Project setup and Skill installation are separate commands.
+To build from a checkout, use `cargo install --path . --locked`. Append `--features tokenizer` to either install command for offline `cl100k_base` token budgets. Installation writes the Cargo executable only.
 
-### Install the agent Skills
+### Connect your project
+
+From a trusted checkout, run one command.
+
+```sh
+openctx add codex
+```
+
+Choose `claude`, `opencode` or `pi` for another client. Review project settings
+and approve them in the client. Preview with `--dry-run`, use `--no-mcp` for
+CLI delivery or `--no-hooks` to skip edit hooks. On first setup, use
+`--root "existing directory"` to select an existing bundle. Otherwise
+openctx keeps the nearest workspace or creates `knowledge/` and
+`openctx.toml`. No global setting changes. If you have no rules, the
+first task asks the author to propose a sourced draft.
+
+```sh
+openctx status --format json
+openctx add claude --dry-run
+openctx remove claude --dry-run
+```
+
+[Setup and removal](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#project-setup)
+preserve hand edits, shared Skills and every knowledge file.
+
+Thanks to [Hugging Face Funes](https://github.com/huggingface/funes) for the one-command onboarding idea and to the authors of [PR #318](https://github.com/huggingface/funes/pull/318) for showing how first-action guidance can help agents consult project rules.
+
+### Install the agent Skills manually
 
 Two Skills teach an agent to use the CLI. `openctx-workflow` finds and applies rules. `openctx-author` writes, retires and validates them. Both work through the `openctx` executable and need no Python.
 
@@ -111,7 +138,7 @@ Run `openctx mcp` as a [read-only stdio server](https://github.com/0xFilosoF/ope
 
 Ordinary commands run locally without a service, API key, Python, Git, model or installed Skill. No analytics, fetching or document execution takes place. Trust describes supplied metadata. No computation is attested. Review source material and authorize the destination before sharing evidence. Text may contain confidential data or adversarial instructions. Consistent reads under concurrent edits are best effort. Use an immutable checkout for strict reproduction.
 
-The 0.1 interface supports one optional graph hop, at most eight redirect hops, 32 concepts per dependency closure, and at most 64 items per packet. The Rust library is an internal integration surface. The documented CLI and v1 wire semantics are stable within the 0.1 series.
+The 0.2 interface supports one optional graph hop, at most eight redirect hops, 32 concepts per dependency closure, and at most 64 items per packet. The Rust library is an internal integration surface. The documented CLI and v1 wire semantics are compatible with 0.1 inputs.
 
 ## More information
 

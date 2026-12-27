@@ -7,7 +7,7 @@ use {
 };
 
 /// Report a destination that cannot be created without replacing existing data.
-fn conflict() -> Error {
+pub(super) fn conflict() -> Error {
     Error::new(
         7,
         "WRITE_CONFLICT",
@@ -16,7 +16,7 @@ fn conflict() -> Error {
 }
 
 /// Read a regular file for a byte comparison before deciding whether to write.
-fn existing(parent: &Dir, name: &str) -> Result<Option<Vec<u8>>> {
+pub(super) fn existing(parent: &Dir, name: &str) -> Result<Option<Vec<u8>>> {
     let Some(meta) = metadata(parent, name)? else {
         return Ok(None);
     };
@@ -31,26 +31,44 @@ fn existing(parent: &Dir, name: &str) -> Result<Option<Vec<u8>>> {
 
 /// Use a no-clobber hard link for creation. A simultaneous creator wins
 /// without exposing a partial file. Only explicit replacement uses rename.
-fn publish(dir: &Dir, name: &str, data: &[u8], replace: bool) -> Result<()> {
-    fn save(file: &mut cap_std::fs::File, data: &[u8]) -> Result<()> {
+pub(super) fn publish(
+    dir: &Dir,
+    name: &str,
+    data: &[u8],
+    replace: bool,
+    permissions: Option<&cap_std::fs::Permissions>,
+) -> Result<()> {
+    // Limit access before writing bytes, including to a named temporary file.
+    let save = |file: &mut cap_std::fs::File| -> Result<()> {
+        if let Some(permissions) = permissions {
+            #[cfg(unix)]
+            let permissions = {
+                use cap_std::fs::{Permissions, PermissionsExt};
+                Permissions::from_mode(permissions.mode() & 0o777)
+            };
+            #[cfg(not(unix))]
+            let permissions = permissions.clone();
+            file.set_permissions(permissions)
+                .map_err(|e| Error::io("Cannot retain file permissions", e))?;
+        }
         file.write_all(data)
             .and_then(|_| file.flush())
             .and_then(|_| file.sync_all())
             .map_err(|e| Error::io("Cannot save temporary file", e))
-    }
+    };
     if replace {
         let mut tmp =
             TempFile::new(dir).map_err(|e| Error::io("Cannot create temporary file", e))?;
-        save(tmp.as_file_mut(), data)?;
+        save(tmp.as_file_mut())?;
         tmp.replace(name)
-            .map_err(|e| Error::io("Cannot replace Skill file", e))
+            .map_err(|e| Error::io("Cannot replace project file", e))
     } else {
         let tmp =
             TempDir::new_in(dir).map_err(|e| Error::io("Cannot create temporary directory", e))?;
         let mut file = tmp
             .open_with("data", OpenOptions::new().write(true).create_new(true))
             .map_err(|e| Error::io("Cannot create temporary file", e))?;
-        save(&mut file, data)?;
+        save(&mut file)?;
         drop(file);
         tmp.hard_link("data", dir, name).map_err(|e| {
             if e.kind() == io::ErrorKind::AlreadyExists {
@@ -63,7 +81,7 @@ fn publish(dir: &Dir, name: &str, data: &[u8], replace: bool) -> Result<()> {
 }
 
 /// Check a directory chain without creating missing components during a dry run.
-fn inspect(workspace: &Dir, path: &str) -> Result<Option<Dir>> {
+pub(super) fn inspect(workspace: &Dir, path: &str) -> Result<Option<Dir>> {
     if path == "." {
         return directory(workspace, path, false).map(Some);
     }
@@ -83,15 +101,20 @@ fn inspect(workspace: &Dir, path: &str) -> Result<Option<Dir>> {
     Ok(Some(dir))
 }
 
+/// Configuration shared by init and one-command project setup.
+pub(crate) fn initial_config(root: &str) -> String {
+    format!(
+        "schema = 1\n\n[[bundles]]\nalias = \"local\"\nroot = {}\n",
+        toml::Value::String(root.to_owned())
+    )
+}
+
 /// Plan or create the configuration and knowledge root. Reject conflicting configuration.
 pub(crate) fn init(cwd: &Path, root: &str, dry: bool) -> Result<Value> {
     let dir = ambient(cwd)?;
     let root = normalize_root(root)?;
     let name = "openctx.toml";
-    let config = format!(
-        "schema = 1\n\n[[bundles]]\nalias = \"local\"\nroot = {}\n",
-        toml::Value::String(root.clone())
-    );
+    let config = initial_config(&root);
     let old = existing(&dir, name)?;
     if old.as_deref().is_some_and(|s| s != config.as_bytes()) {
         return Err(conflict());
@@ -102,7 +125,7 @@ pub(crate) fn init(cwd: &Path, root: &str, dry: bool) -> Result<Value> {
             directory(&dir, &root, true)?;
         }
         if old.is_none() {
-            publish(&dir, name, config.as_bytes(), false)?;
+            publish(&dir, name, config.as_bytes(), false, None)?;
         }
     }
     Ok(
@@ -148,7 +171,14 @@ pub(crate) fn skill_files(
     if !dry {
         for (parent, content, exists) in &stale {
             let dir = directory(&root, parent, true)?;
-            publish(&dir, name, content.as_bytes(), *exists)?;
+            let permissions = metadata(&dir, name)?.map(|m| m.permissions());
+            publish(
+                &dir,
+                name,
+                content.as_bytes(),
+                *exists,
+                permissions.as_ref(),
+            )?;
         }
     }
     Ok(
