@@ -66,6 +66,10 @@ The [raw run](../benches/linux.json) used Linux x86_64, Rust 1.94.0, a Ryzen 7 5
 
 Peak resident memory reported by Linux wait4 for the benchmark process tree was 46,340 KiB. The in-memory harness reported 45,524 KiB. The engineering target is below 256 MiB. The packet used 16,336 bytes. These measurements exclude compilation.
 
+## Optional offline model study
+
+Use [the pinned local profile and comparison job](semantic.md#offline-job) for multilingual discovery. The separate corpus, threshold and timings do not change the frozen lexical gate. The optional profile exceeds the default installation's memory target.
+
 ## Optional agent study
 
 See the [trial runner, scripted results and reporting template](trials.md). Historical client sessions require separate authorization. Evidence delivery, complete delivery and application are separate observations.

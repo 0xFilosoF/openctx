@@ -82,7 +82,21 @@ pub(super) fn report(v: &Value) -> String {
                 .unwrap()
             }
         }
-        Some("search.v1") => {
+        Some("index.v1") => {
+            writeln!(
+                out,
+                "{} passages · {} bytes · snapshot {}\nProvider {}",
+                data("passages"),
+                data("bytes"),
+                data("snapshot_id"),
+                data("provider_fingerprint")
+            )
+            .unwrap();
+        }
+        Some("search.v1" | "search.v2") => {
+            if let Some(route) = v.get("retrieval") {
+                writeln!(out, "Retrieval {route}").unwrap();
+            }
             writeln!(
                 out,
                 "{} · snapshot {}",
@@ -103,7 +117,7 @@ pub(super) fn report(v: &Value) -> String {
                     m["reasons"]
                 )
                 .unwrap();
-                for key in ["explain", "redirects"] {
+                for key in ["semantic", "explain", "redirects"] {
                     if let Some(detail) = m.get(key) {
                         writeln!(out, "  {key} {detail}").unwrap()
                     }
@@ -204,7 +218,10 @@ pub(super) fn report(v: &Value) -> String {
         .unwrap(),
         _ => out = json_line(v),
     }
-    if matches!(v["schema"].as_str(), Some("search.v1" | "impact.v1")) {
+    if matches!(
+        v["schema"].as_str(),
+        Some("search.v1" | "search.v2" | "impact.v1")
+    ) {
         for w in v["warnings"].as_array().into_iter().flatten() {
             writeln!(
                 out,

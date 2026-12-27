@@ -188,6 +188,7 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
             let features: Vec<_> = cfg!(feature = "tokenizer")
                 .then_some("tokenizer")
                 .into_iter()
+                .chain(cfg!(feature = "semantic").then_some("semantic"))
                 .collect();
             json!({"schema":"version.v1","version":env!("CARGO_PKG_VERSION"),"okf_version":pin.version,"okf_commit":pin.commit,"ranking":RANKING,"wire_version":1,"features":features})
         }
@@ -250,6 +251,18 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
                 return Ok(Output::new(render::get(&data)));
             }
             data
+        }
+        Action::Index {
+            action: IndexCommand::Build { model_dir },
+        } => {
+            if !model_dir.is_absolute() {
+                return Err(Error::usage(
+                    "Use an absolute --model-dir outside the project.",
+                ));
+            }
+            let workspace = Workspace::load(project()?)?;
+            workspace.complete()?;
+            workspace.semantic.build(&workspace.index, &model_dir)?
         }
         Action::Search {
             query,

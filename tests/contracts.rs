@@ -6,7 +6,10 @@ use {
 
 fn validators() -> BTreeMap<String, jsonschema::Validator> {
     let mut schemas = BTreeMap::new();
-    for file in fs::read_dir("schemas/v1").unwrap() {
+    for file in ["schemas/v1", "schemas/v2"]
+        .into_iter()
+        .flat_map(|dir| fs::read_dir(dir).unwrap())
+    {
         let path = file.unwrap().path();
         let schema: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         let validator = jsonschema::validator_for(&schema).unwrap();
@@ -15,7 +18,7 @@ fn validators() -> BTreeMap<String, jsonschema::Validator> {
             validator,
         );
     }
-    assert_eq!(schemas.len(), 29);
+    assert_eq!(schemas.len(), 33);
     schemas
 }
 
@@ -58,6 +61,21 @@ fn all_published_objects_are_valid() {
         vec!["get", "local:rules/retry"],
         vec!["check"],
         vec!["search", "audit", "--explain"],
+        vec![
+            "search",
+            "local:rules/retry",
+            "--retrieval",
+            "semantic",
+            "--explain",
+        ],
+        vec![
+            "pack",
+            "--task",
+            "retry",
+            "--retrieval",
+            "lexical",
+            "--explain",
+        ],
         vec!["impact", "--path", "src/delivery/send.rs"],
         vec!["propose", "--path", "src/delivery/send.rs"],
         vec!["eval", "--cases", "cases.jsonl", "--compare"],
@@ -79,6 +97,10 @@ fn all_published_objects_are_valid() {
         .code(2);
     check(&serde_json::from_slice(&a.get_output().stderr).unwrap());
     assert!(!schemas["request.v1"].is_valid(&json!({"schema":"request.v1","role":"qa"})));
+    let request = json!({"schema":"request.v2","retrieval":"semantic","task":"retry"});
+    check(&request);
+    assert!(!schemas["request.v1"].is_valid(&request));
+    assert!(!schemas["request.v2"].is_valid(&json!({"schema":"request.v2","task":"retry"})));
     for bad in [
         "local:../demo",
         "local:bad//id",

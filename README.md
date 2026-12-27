@@ -15,7 +15,7 @@ cargo install openctx --locked
 openctx version --format json
 ```
 
-To build from a checkout, use `cargo install --path . --locked`. Append `--features tokenizer` to either install command for offline `cl100k_base` token budgets. Installation writes the Cargo executable only.
+To build from a checkout, use `cargo install --path . --locked`. Append `--features tokenizer` to either install command for offline `cl100k_base` token budgets. For optional offline multilingual discovery, use `--features semantic` and [provision the pinned local profile](https://github.com/0xFilosoF/openctx/blob/main/docs/semantic.md). Installation writes the Cargo executable only.
 
 ### Connect your project
 
@@ -112,10 +112,14 @@ The nearest `openctx.toml` up to and including the first Git boundary sets the w
 - `x-openctx-paths` adds case-sensitive workspace globs. Rules for the changed paths come before text matches. `*` stays within one component and `**` can cross directories. `x-openctx-roles` boosts relevant records. `x-openctx-owner` supplies the review contact in impact reports.
 - `x-openctx-requires` lists same-bundle paths such as `["/rules/identity.md"]`. Each `--require ID` and its dependencies must appear in full. An impossible requirement fails the request.
 - Optional [workspace policies](https://github.com/0xFilosoF/openctx/blob/main/docs/adr/0005-path-policies.md) turn changed paths into mandatory IDs and a packet-wide trust floor. Use `pack --explain` to inspect matching paths and origins. Enforce protected checks from a trusted checkout.
-- Defaults are 16,384 UTF-8 bytes and eight concepts. For a tokenizer build, use `--budget 2048 --tokenizer cl100k_base`. Limits cover the final serialization, including the last newline. Only complete sections or blocks can replace optional bodies.
+- Defaults are 16,384 UTF-8 bytes and eight concepts. For a tokenizer build, use `--budget 2048 --tokenizer cl100k_base`. Limits cover the final serialization, including the last newline. Optional excerpts use complete sections or blocks for lexical hits and the best supporting passage for vector hits.
 - A packet reports `ok`, `partial` or `empty`. `partial` means that a rule was omitted or cut. Review warnings, omission counts and items with `excerpt`, and read a cut rule in full with `openctx get`. `--require-match` makes an empty lookup fail. `--allow-partial` permits recoverable format failures only. `--original` on get and `--all-statuses` on search are audit views.
 - For a reproducible handoff, fix `--as-of`, pass `--expect-snapshot` and repeat shared `--require` IDs. A role is a relevance hint. `--only` limits ranking within a snapshot that still reads every configured root. Configure separate workspaces for different access rights.
 - Only `--base REV` uses Git. `--head REV` defaults to HEAD. The changes since their merge base are compared with local knowledge. A shallow clone may lack that commit, so fetch the full history in CI. Record the code revision separately for non-Git requests.
+
+## Optional multilingual search
+
+With the [local profile](https://github.com/0xFilosoF/openctx/blob/main/docs/semantic.md) provisioned, run `openctx index build --model-dir /absolute/path/to/local-model` and select `--retrieval semantic` for `search` or `pack`. An explicit mode opts into [v2 contracts](schemas/v2/). Omit the option for the original lexical behavior and v1 output.
 
 ## Local tools
 

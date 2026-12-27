@@ -21,6 +21,7 @@ include = [
   "/skills/**",
   "/compat/okf.lock.toml",
   "/schemas/v1/**",
+  "/schemas/v2/**",
   "/examples/delivery/**",
 ]
 
@@ -38,6 +39,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
 [features]
 default = []
 tokenizer = ["dep:tiktoken-rs"]
+semantic = ["dep:ort", "dep:sentencepiece-rust"]
 
 [dependencies]
 cap-std = "4.0.3"
@@ -48,11 +50,13 @@ globset = "0.4.22"
 hex = "0.4.3"
 jsonc-parser = { version = "0.34.2", features = ["serde_json"] }
 libm = "0.2.16"
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "api-31"], optional = true }
 percent-encoding = "2.3.2"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 rmcp = { version = "=3.17.0", default-features = false, features = ["server", "transport-io"] }
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 saphyr-parser = "0.4.1"
+sentencepiece-rust = { version = "=0.1.1", optional = true }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"

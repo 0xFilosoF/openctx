@@ -93,6 +93,7 @@ struct Fitter<'a> {
     /// Snapshot warnings. Any of them makes the packet partial.
     scan: Vec<Value>,
     requirements: Option<Value>,
+    route: Option<&'a crate::semantic::Route>,
 }
 impl Fitter<'_> {
     /// Convert a body byte range to a citation with inclusive source line numbers.
@@ -109,6 +110,9 @@ impl Fitter<'_> {
         let mut item = json!({"id":d.id,"type":d.kind,"title":d.title,"file":d.file,"sha256":d.hash,"lines":lines,
             "status":d.status,"trust":d.trust,"freshness":d.freshness(self.req.as_of),"attestation":d.attestation,"sources":d.sources,
             "required":pick.required,"excerpt":pick.excerpt.is_some(),"text":text,"score_micros":h.score(),"reasons":h.reasons(pick.required)});
+        if let Some(support) = &h.support {
+            item["semantic"] = json!(support);
+        }
         if self.req.explain {
             item["explain"] = h.explain()
         }
@@ -164,6 +168,13 @@ impl Fitter<'_> {
         let mut packet = json!({"schema":"packet.v1","outcome":outcome,"snapshot_id":self.index.snapshot,
             "code_ref":req.comparison.as_ref().map(|r|&r.head),"as_of":utc(req.as_of),"ranking":RANKING,
             "role":req.role,"policy":req.policy,"budget":req.budget,"items":items,"omitted":state.omitted,"warnings":warnings});
+        if let Some(route) = self.route {
+            packet["schema"] = json!("packet.v2");
+            packet["retrieval"] = json!(route);
+            if route.route == Retrieval::Semantic {
+                packet["ranking"] = json!("cosine-v1");
+            }
+        }
         if let Some(requirements) = &self.requirements {
             packet["requirements"] = requirements.clone();
         }
@@ -215,6 +226,10 @@ impl Fitter<'_> {
     /// Try whole sections before blocks, ordering each group by the total weight of
     /// its distinct query terms and then by source offset.
     fn excerpts(&self, h: &Hit, terms: &Terms) -> Vec<Range<usize>> {
+        if let Some(support) = &h.support {
+            let [start, end] = support.body_bytes;
+            return std::iter::once(start..end).collect();
+        }
         let body = &self.index.docs[h.doc].body;
         let indirect = !h.patterns.is_empty() || !h.parents.is_empty();
         let mut choices = Vec::new();
@@ -287,15 +302,30 @@ fn explain_requirements(index: &Index, req: &Resolved, ranked: &Ranked) -> Optio
     Some(report)
 }
 
-/// Build a packet from ranked hits. Required concepts and their obligations must fit in full.
-pub(crate) fn pack(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<Rendered> {
-    let fitter = Fitter {
+fn fitter<'a>(index: &'a Index, req: &'a Resolved, ranked: &'a Ranked) -> Fitter<'a> {
+    Fitter {
         index,
         req,
-        hits: ranked.hits.iter().map(|h| (h.doc, h)).collect(),
+        hits: ranked
+            .hits
+            .iter()
+            .filter(|h| h.seed() || !h.parents.is_empty())
+            .map(|h| (h.doc, h))
+            .collect(),
         scan: index.warnings(),
         requirements: explain_requirements(index, req, ranked),
-    };
+        route: ranked.route.as_ref(),
+    }
+}
+
+/// Check the exact mandatory serialization before loading any optional provider.
+pub(crate) fn preflight(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<()> {
+    mandatory(&fitter(index, req, ranked), ranked).map(|_| ())
+}
+
+/// Build a packet from ranked hits. Required concepts and their obligations must fit in full.
+pub(crate) fn pack(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<Rendered> {
+    let fitter = fitter(index, req, ranked);
     let required = mandatory(&fitter, ranked)?;
     admit(&fitter, ranked, &required, None)
 }

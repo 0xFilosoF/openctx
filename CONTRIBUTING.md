@@ -15,7 +15,7 @@ cargo test --locked
 cargo test --locked --all-features
 cargo build --locked
 cargo run --locked --example generate -- target/generated
-diff -ru schemas/v1 target/generated/schemas/v1
+diff -ru schemas target/generated/schemas
 diff -u docs/cli.md target/generated/docs/cli.md
 scripts/verify.sh
 ```

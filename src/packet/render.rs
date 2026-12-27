@@ -62,6 +62,9 @@ pub(crate) fn markdown(packet: &Value) -> String {
         p["allow_stale"]
     )
     .unwrap();
+    if let Some(route) = packet.get("retrieval") {
+        writeln!(out, "Retrieval {route}").unwrap();
+    }
     if let Some(requirements) = packet.get("requirements") {
         writeln!(
             out,
@@ -109,7 +112,7 @@ pub(crate) fn markdown(packet: &Value) -> String {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
-        for key in ["redirects", "stale_after", "sources", "explain"] {
+        for key in ["redirects", "stale_after", "sources", "semantic", "explain"] {
             if let Some(value) = item.get(key)
                 && !value.as_array().is_some_and(Vec::is_empty)
             {

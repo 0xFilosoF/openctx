@@ -21,6 +21,7 @@ use {
 /// Changes on disk become visible only after you open a new workspace.
 pub struct Workspace {
     pub(crate) index: Index,
+    pub(crate) semantic: crate::semantic::Store,
 }
 impl Workspace {
     /// Find the nearest `openctx.toml` starting at `cwd` and index all its bundles.
@@ -45,12 +46,16 @@ impl Workspace {
         let snapshot = fs::scan(&project)?;
         Ok(Self {
             index: Index::build(snapshot, project.config)?,
+            semantic: crate::semantic::Store::new(project.root),
         })
     }
-    /// Render a `request.v1` JSON string against this workspace's snapshot.
+    /// Render a JSON request against this workspace's snapshot.
+    ///
+    /// Use `request.v1` for lexical retrieval or `request.v2` with an explicit
+    /// `retrieval` mode. Version 2 returns route metadata with the evidence.
     ///
     /// Supply at least one of `task`, `paths` or `required`. The output is Markdown
-    /// by default. Set `format` to `"json"` for a `packet.v1` object. An empty
+    /// by default. Set `format` to `"json"` for the corresponding packet object. An empty
     /// match can be a successful result.
     ///
     /// Set `as_of` to an RFC 3339 instant for repeatable freshness decisions.
@@ -110,10 +115,16 @@ impl Workspace {
         if !partial {
             self.complete()?;
         }
-        let ranked = retrieval::rank(&self.index, req, Strategy::Full, retrieval::Purpose::Packet)?;
+        let ranked = retrieval::rank(
+            &self.index,
+            req,
+            Strategy::Full,
+            retrieval::Purpose::Packet,
+            Some(&self.semantic),
+        )?;
         let rendered = packet::pack(&self.index, req, &ranked)?;
         if require_match && rendered.ids.is_empty() {
-            return Err(Error::no_match());
+            return Err(ranked.no_match());
         }
         Ok(rendered)
     }
@@ -157,12 +168,16 @@ impl Workspace {
             req,
             Strategy::Full,
             retrieval::Purpose::Search { audit },
+            Some(&self.semantic),
         )?;
         let mut matches = Vec::new();
         for hit in ranked.hits.iter().take(limit) {
             let d = &index.docs[hit.doc];
             let mut item = json!({"id":d.id,"file":d.file,"title":d.title,"status":d.status,"trust":d.trust,
                 "freshness":d.freshness(req.as_of),"score_micros":hit.score(),"reasons":hit.reasons(false)});
+            if let Some(support) = &hit.support {
+                item["semantic"] = json!(support);
+            }
             if req.explain {
                 item["explain"] = hit.explain()
             }
@@ -172,12 +187,15 @@ impl Workspace {
             matches.push(item);
         }
         if matches.is_empty() && require_match {
-            return Err(Error::no_match());
+            return Err(ranked.no_match());
         }
-        Ok(
-            json!({"schema":"search.v1","as_of":utc(req.as_of),"snapshot_id":index.snapshot,
-            "outcome":if matches.is_empty(){"empty"}else{"ok"},"matches":matches,"omitted":ranked.gaps,"warnings":index.warnings()}),
-        )
+        let mut report = json!({"schema":"search.v1","as_of":utc(req.as_of),"snapshot_id":index.snapshot,
+            "outcome":if matches.is_empty(){"empty"}else{"ok"},"matches":matches,"omitted":ranked.gaps,"warnings":index.warnings()});
+        if let Some(route) = &ranked.route {
+            report["schema"] = json!("search.v2");
+            report["retrieval"] = json!(route);
+        }
+        Ok(report)
     }
 
     /// Look up a qualified ID. The original view skips redirects and policy filtering
@@ -230,6 +248,7 @@ pub(crate) fn decode(text: &str) -> Result<Request> {
             e.column()
         ))
     })?;
+    request.validate_version()?;
     Ok(request)
 }
 
