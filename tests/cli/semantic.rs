@@ -229,3 +229,35 @@ fn fallback_degrades_only_when_needed_and_preserves_require_match() {
         json!({"mode":"fallback","route":"lexical"})
     );
 }
+
+#[test]
+fn fallback_budgets_the_actual_degraded_packet_including_the_final_lf() {
+    let cwd = delivery();
+    let mut args = vec![
+        "pack",
+        "--task",
+        "nothingzzzx",
+        "--require",
+        "local:rules/retry",
+        "--retrieval",
+        "fallback",
+        "--as-of",
+        CLOCK,
+        "--max-bytes",
+        "999",
+    ];
+    let packet = isolated(&cwd, &args, 0);
+    assert_eq!(packet["retrieval"]["route"], "lexical");
+    assert!(packet["retrieval"]["degraded_reason"].is_string());
+    let bytes = serde_json::to_vec(&packet).unwrap().len() + 1;
+    assert!((512..1000).contains(&bytes));
+    let limit = bytes.to_string();
+    *args.last_mut().unwrap() = &limit;
+    let exact = isolated(&cwd, &args, 0);
+    assert_eq!(serde_json::to_vec(&exact).unwrap().len() + 1, bytes);
+    assert_eq!(ids(&exact), ["local:rules/retry"]);
+    assert_eq!(exact["items"][0]["excerpt"], false);
+    let smaller = (bytes - 1).to_string();
+    *args.last_mut().unwrap() = &smaller;
+    assert_eq!(isolated(&cwd, &args, 4)["code"], "BUDGET_TOO_SMALL");
+}

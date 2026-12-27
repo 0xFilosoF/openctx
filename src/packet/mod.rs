@@ -318,7 +318,8 @@ fn fitter<'a>(index: &'a Index, req: &'a Resolved, ranked: &'a Ranked) -> Fitter
     }
 }
 
-/// Check the exact mandatory serialization before loading any optional provider.
+/// Check the mandatory serialization with the route information known so far.
+/// The final fit includes any provider fingerprint or degradation reason.
 pub(crate) fn preflight(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<()> {
     mandatory(&fitter(index, req, ranked), ranked).map(|_| ())
 }

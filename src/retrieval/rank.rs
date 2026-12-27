@@ -221,9 +221,19 @@ pub(crate) fn rank(
         route: req.retrieval.map(Route::lexical),
     };
     if let Some(mode) = attempt {
-        ranked.route = Some(Route::semantic(mode));
+        // A fallback may have a shorter lexical receipt when no provider is
+        // available. Preflight its mandatory text before attempting discovery,
+        // then let the fitter charge the actual route once the result is known.
+        if mode == Retrieval::Semantic {
+            ranked.route = Some(Route::semantic(mode));
+        }
         match discover(index, req, &excluded, provider, &mut ranked) {
-            Ok(()) => ranked.terms.clear(),
+            Ok(()) => {
+                if mode == Retrieval::Fallback {
+                    ranked.route = Some(Route::semantic(mode));
+                }
+                ranked.terms.clear();
+            }
             Err(e) if mode == Retrieval::Fallback && e.code == "SEMANTIC_UNAVAILABLE" => {
                 ranked.route = Some(Route::degraded(&e));
             }
