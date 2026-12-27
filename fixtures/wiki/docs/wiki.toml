@@ -1,0 +1,70 @@
+[[pages]]
+id = "delivery-retries"
+locale = "en"
+path = "operations/retry-delivery"
+title = "Retry a delivery"
+audience = "Support engineers"
+question = "Which event ID should I use when retrying a delivery?"
+owner = "delivery-team"
+min_trust = "human-reviewed"
+exclude = ["internal logs", "customer identifiers", "ranking metadata"]
+
+[[pages.sections]]
+id = "decision"
+heading = "Which ID to use"
+owner = "generated"
+required = true
+sources = ["local:rules/retry"]
+required_facts = ["Which identifier stays the same across attempts"]
+instruction = "Give the decision first, then one example with a fictitious ID."
+
+[[pages.sections]]
+id = "exception"
+heading = "When to use a new ID"
+owner = "generated"
+required = true
+sources = ["local:rules/exception"]
+required_facts = ["New delivery"]
+
+[[pages.sections]]
+id = "local-notes"
+heading = "Team notes"
+owner = "editor"
+required = false
+
+[[pages]]
+id = "delivery-code"
+locale = "en"
+path = "engineering/delivery"
+title = "Implement a retry"
+audience = "Engineers"
+question = "How do I identify a retry?"
+owner = "delivery-team"
+min_trust = "human-reviewed"
+
+[[pages.sections]]
+id = "decision"
+heading = "Preserve the ID"
+owner = "generated"
+required = true
+sources = ["local:rules/retry"]
+required_facts = ["Which identifier stays the same across attempts"]
+
+[[pages]]
+id = "delivery-retries"
+locale = "fr"
+path = "operations/retry-delivery"
+title = "Relancer un envoi"
+audience = "Support engineers"
+question = "Quel identifiant faut-il réutiliser ?"
+owner = "delivery-team"
+min_trust = "human-reviewed"
+
+[[pages.sections]]
+id = "decision"
+heading = "Quel identifiant utiliser"
+owner = "generated"
+required = true
+sources = ["local:rules/retry"]
+required_facts = ["Which identifier stays the same across attempts"]
+instruction = "Translate the approved decision and example into French."

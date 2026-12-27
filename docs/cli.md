@@ -24,6 +24,7 @@ Commands:
   impact   Map changed files to affected rules and their inbound links
   propose  Prepare a read-only review handoff for changed code and cited decisions
   drift    Compare committed changes and each rule's last reviewed code revision
+  wiki     Prepare editable documentation without contacting the wiki
   eval     Measure retrieval and delivery on fixed JSONL cases
   skill    Manage the optional project-scoped agent Skills
 
@@ -750,6 +751,199 @@ Options:
 
       --gate
           Fail on unresolved findings for matched policy roots and prerequisites
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx wiki`
+
+```text
+Prepare editable documentation without contacting the wiki
+
+Usage: openctx wiki [OPTIONS] <COMMAND>
+
+Commands:
+  plan      Build a sorted brief. Check blockers before sharing any page
+  draft     Quote the approved ranges and produce a cited wiki-draft.v1
+  validate  Check the writer's sections, citations, facts and current publishing eligibility
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx wiki plan`
+
+```text
+Build a sorted brief. Check blockers before sharing any page
+
+Usage: openctx wiki plan [OPTIONS]
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --spec <FILE>
+          Editorial mapping outside the OKF roots
+
+          [default: docs/wiki.toml]
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --permissions <FILE>
+          Host-approved audience grants. Omitting the file grants no access
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --expect-snapshot <SHA256>
+
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --page <PAGE>
+
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --locale <LOCALE>
+
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx wiki draft`
+
+```text
+Quote the approved ranges and produce a cited wiki-draft.v1
+
+Usage: openctx wiki draft [OPTIONS] --page <PAGE> --locale <LOCALE>
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --spec <FILE>
+          Editorial mapping outside the OKF roots
+
+          [default: docs/wiki.toml]
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --permissions <FILE>
+          Host-approved audience grants. Omitting the file grants no access
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --expect-snapshot <SHA256>
+
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --page <PAGE>
+
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --locale <LOCALE>
+
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx wiki validate`
+
+```text
+Check the writer's sections, citations, facts and current publishing eligibility
+
+Usage: openctx wiki validate [OPTIONS] --draft <FILE>
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --spec <FILE>
+          Editorial mapping outside the OKF roots
+
+          [default: docs/wiki.toml]
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --permissions <FILE>
+          Host-approved audience grants. Omitting the file grants no access
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --expect-snapshot <SHA256>
+
+
+      --draft <FILE>
+
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
 
       --stats
           Print elapsed time and measured output size to stderr

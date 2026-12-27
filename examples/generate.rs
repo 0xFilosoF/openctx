@@ -1,4 +1,7 @@
 //! Generate contributor assets in an explicit output directory.
+#[path = "generate/wiki.rs"]
+mod wiki;
+
 #[path = "generate/review.rs"]
 mod review;
 
@@ -268,6 +271,7 @@ fn assets() -> Vec<(&'static str, Value)> {
         ),
     ];
     schemas.extend(trials::assets());
+    schemas.extend(wiki::assets());
     schemas.extend(review::assets());
     for name in ["skill", "init"] {
         schemas.push((name,schema(name,"action planned changed files",json!({"action":choices("init install check"),"planned":bool_schema(),"changed":bool_schema(),

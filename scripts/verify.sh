@@ -21,3 +21,8 @@ python3 scripts/test_trials.py
 python3 scripts/trials.py > target/reports/trials.json
 cargo run --locked --example validate -- target/reports/delivery.json target/reports/development.json target/reports/held-out.json target/reports/trials.json
 scripts/check-proposal.sh
+"$binary" -C fixtures/wiki check --strict --as-of 2026-12-01T00:00:00Z
+"$binary" -C fixtures/wiki wiki plan --permissions permissions.toml --as-of 2026-12-01T00:00:00Z --format json > target/reports/wiki-plan.json
+"$binary" -C fixtures/wiki wiki draft --page delivery-retries --locale en --permissions permissions.toml --as-of 2026-12-01T00:00:00Z --format json > target/reports/wiki-draft.json
+"$binary" -C fixtures/wiki wiki validate --draft "$PWD/target/reports/wiki-draft.json" --permissions permissions.toml --as-of 2026-12-01T00:00:00Z --format json > target/reports/wiki-validation.json
+cargo run --locked --example validate -- target/reports/wiki-plan.json target/reports/wiki-draft.json target/reports/wiki-validation.json

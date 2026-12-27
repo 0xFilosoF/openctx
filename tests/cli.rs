@@ -92,6 +92,8 @@ mod retrieval;
 mod review;
 #[path = "cli/setup.rs"]
 mod setup;
+#[path = "cli/wiki.rs"]
+mod wiki;
 
 #[test]
 fn golden_and_request_override() {

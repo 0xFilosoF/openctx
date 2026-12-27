@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "draft_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "input_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "page": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "type": "string"
+        },
+        "locale": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "locale"
+      ],
+      "type": "object"
+    },
+    "requires_human_review": {
+      "const": true
+    },
+    "schema": {
+      "const": "wiki-validation.v1"
+    },
+    "valid": {
+      "const": true
+    }
+  },
+  "required": [
+    "schema",
+    "page",
+    "input_digest",
+    "draft_digest",
+    "valid",
+    "requires_human_review"
+  ],
+  "title": "openctx wiki-validation.v1",
+  "type": "object"
+}
