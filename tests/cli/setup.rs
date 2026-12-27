@@ -255,8 +255,12 @@ fn read_only_and_symlink_boundaries() {
 }
 
 fn hook(cwd: &Path, client: &str, event: Value) -> Value {
+    let session_dir = cwd.join(".session");
+    fs::create_dir_all(&session_dir).unwrap();
     let output = run(cwd, &["hook", client])
-        .env("TMPDIR", cwd.parent().unwrap())
+        .env("TMPDIR", &session_dir)
+        .env("TEMP", &session_dir)
+        .env("TMP", &session_dir)
         .write_stdin(event.to_string())
         .assert()
         .success();
@@ -324,4 +328,56 @@ fn first_edit_hook_covers_real_paths_and_reuses_only_current_evidence() {
     let post = json!({"session_id":"fixture","hook_event_name":"PostToolUse","tool_name":"mcp__openctx__openctx_pack","tool_input":{"paths":["src/delivery/a"]},"tool_response":{"structuredContent":packet}});
     assert_eq!(hook(cwd, "claude", post), json!({}));
     assert_eq!(hook(cwd, "claude", event), json!({}));
+}
+
+#[test]
+fn setup_leaves_global_client_directories_alone_even_inside_a_project() {
+    for (client, variable, relative) in [
+        ("codex", "CODEX_HOME", ".codex"),
+        ("claude", "CLAUDE_CONFIG_DIR", ".claude"),
+        ("pi", "PI_CODING_AGENT_DIR", ".pi"),
+        ("opencode", "OPENCODE_CONFIG", "opencode.json"),
+    ] {
+        let d = tempdir().unwrap();
+        let cwd = d.path();
+        let settings = cwd.join(relative);
+        run(cwd, &["add", client])
+            .env(variable, &settings)
+            .assert()
+            .code(3);
+        assert!(fs::read_dir(cwd).unwrap().next().is_none());
+        ok(cwd, &["add", client]);
+        let before = ok(cwd, &["status"]);
+        run(cwd, &["remove", client])
+            .env(variable, &settings)
+            .assert()
+            .code(3);
+        assert_eq!(ok(cwd, &["status"]), before);
+        assert!(settings.exists());
+        ok(cwd, &["remove", client]);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn replacing_existing_client_settings_keeps_private_access_bits() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempdir().unwrap();
+    let cwd = d.path();
+    for (client, path, text, mode) in [
+        ("codex", ".codex/config.toml", "# private\n", 0o600),
+        ("claude", ".claude/settings.json", "{\"env\":{}}\n", 0o640),
+    ] {
+        write(cwd, path, text);
+        let file = cwd.join(path);
+        fs::set_permissions(&file, fs::Permissions::from_mode(mode)).unwrap();
+        for action in ["add", "remove"] {
+            ok(cwd, &[action, client]);
+            assert_eq!(
+                fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+                mode
+            );
+        }
+        assert_eq!(contents(cwd, path), text);
+    }
 }

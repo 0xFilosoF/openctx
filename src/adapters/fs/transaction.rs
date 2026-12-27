@@ -5,6 +5,7 @@ use {
         write::{conflict, existing, inspect, publish},
         *,
     },
+    cap_std::fs::Permissions,
     std::collections::BTreeMap,
 };
 
@@ -12,6 +13,7 @@ struct Edit {
     path: String,
     before: Option<Vec<u8>>,
     after: Option<Vec<u8>>,
+    permissions: Option<Permissions>,
 }
 
 impl Edit {
@@ -115,7 +117,16 @@ impl Plan {
             return Err(Error::limit("Managed file exceeds 1 MiB."));
         }
         if before != after {
+            let (parent, name) = path.rsplit_once('/').unwrap_or((".", path));
+            let permissions = match inspect(&self.dir, parent)? {
+                Some(dir) => metadata(&dir, name)?.map(|m| m.permissions()),
+                None => None,
+            };
+            if before.is_some() != permissions.is_some() {
+                return Err(conflict());
+            }
             self.edits.push(Edit {
+                permissions,
                 path: path.to_owned(),
                 before,
                 after,
@@ -167,10 +178,7 @@ impl Plan {
             if self.read(&edit.path)? != edit.before {
                 return Err(conflict());
             }
-            let (parent, name) = edit.split();
-            if let Some(dir) = inspect(&self.dir, parent)?
-                && metadata(&dir, name)?.is_some_and(|m| m.permissions().readonly())
-            {
+            if edit.permissions.as_ref().is_some_and(Permissions::readonly) {
                 return Err(conflict());
             }
         }
@@ -186,10 +194,18 @@ impl Plan {
                 }
                 let (parent, name) = edit.split();
                 let dir = self.ensure(parent, &mut created)?;
-                if existing(&dir, name)? != edit.before {
+                if existing(&dir, name)? != edit.before
+                    || metadata(&dir, name)?.map(|m| m.permissions()) != edit.permissions
+                {
                     return Err(conflict());
                 }
-                change(&dir, name, &edit.after, edit.before.is_some())?;
+                change(
+                    &dir,
+                    name,
+                    &edit.after,
+                    edit.before.is_some(),
+                    edit.permissions.as_ref(),
+                )?;
                 done += 1;
             }
             Ok(())
@@ -202,7 +218,13 @@ impl Plan {
                     if existing(&dir, name)? != edit.after {
                         return Err(conflict());
                     }
-                    change(&dir, name, &edit.before, edit.after.is_some())
+                    change(
+                        &dir,
+                        name,
+                        &edit.before,
+                        edit.after.is_some(),
+                        edit.permissions.as_ref(),
+                    )
                 });
                 failed |= rollback.is_err();
             }
@@ -224,9 +246,15 @@ impl Plan {
     }
 }
 
-fn change(dir: &Dir, name: &str, data: &Option<Vec<u8>>, replace: bool) -> Result<()> {
+fn change(
+    dir: &Dir,
+    name: &str,
+    data: &Option<Vec<u8>>,
+    replace: bool,
+    permissions: Option<&Permissions>,
+) -> Result<()> {
     match data {
-        Some(bytes) => publish(dir, name, bytes, replace),
+        Some(bytes) => publish(dir, name, bytes, replace, permissions),
         None => dir
             .remove_file(name)
             .map_err(|e| Error::io("Cannot remove managed file", e)),
@@ -236,6 +264,26 @@ fn change(dir: &Dir, name: &str, data: &Option<Vec<u8>>, replace: bool) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    #[test]
+    fn rollback_restores_private_settings_after_removal() {
+        use std::{fs, os::unix::fs::PermissionsExt};
+        let root = tempfile::tempdir().unwrap();
+        let config = root.path().join("settings");
+        fs::write(&config, b"private").unwrap();
+        fs::set_permissions(&config, fs::Permissions::from_mode(0o600)).unwrap();
+        let mut plan = Plan::new(root.path()).unwrap();
+        plan.stage("settings", Some(b"private".to_vec()), None)
+            .unwrap();
+        plan.stage("another", None, Some(vec![1])).unwrap();
+        assert!(plan.apply(1).is_err());
+        assert_eq!(fs::read(&config).unwrap(), b"private");
+        assert_eq!(
+            fs::metadata(config).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+
     #[test]
     fn rollback_restores_preimages_and_leaves_existing_directories() {
         let root = tempfile::tempdir().unwrap();

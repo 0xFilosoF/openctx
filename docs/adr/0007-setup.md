@@ -6,7 +6,10 @@ A user can replace several manual steps with `openctx add codex`. The
 `setup.v1` report unifies preview, status and removal. The transaction
 preflights confined file paths with directory handles. It rejects links and
 unexpected content, checks preimages again before writes, publishes each file
-atomically, and attempts rollback in reverse order on error. Changing a file
+atomically, and attempts rollback in reverse order on error. On Unix, keep
+the existing access bits when replacing or restoring a file. Decline a
+write that would overlap a global client directory or configuration file
+selected by the host environment, even on first setup. Changing a file
 during rollback leaves it for manual inspection. This is a local multi-file
 operation. A process kill or machine failure can interrupt it. Inspect the
 diff and status, then rerun the same command. Existing matching content

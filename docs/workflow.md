@@ -59,6 +59,8 @@ this adapter does not install that capability. The receipt in
 `.openctx/clients.json` contains ownership digests. Keep it with the managed
 files. For uninstall run `openctx remove AGENT`, inspect `preserved` entries
 and review the Git diff. Configuration and knowledge stay in place.
+Setup refuses to write inside a global client directory selected by the
+environment. Unix replacements retain the original file's access bits.
 
 ### When the agent starts
 

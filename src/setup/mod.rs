@@ -278,6 +278,45 @@ fn smoke(root: &Path, config: &Config, now: OffsetDateTime) -> Result<(usize, Op
     Ok((count, id))
 }
 
+/// A client can override its global settings with a path inside the project.
+/// Resolve the nearest existing parent even on the first installation.
+fn protect_global_settings(root: &Path, changes: &BTreeMap<String, Value>) -> Result<()> {
+    for name in [
+        "HOME",
+        "USERPROFILE",
+        "CODEX_HOME",
+        "CLAUDE_CONFIG_DIR",
+        "PI_CODING_AGENT_DIR",
+        "OPENCODE_CONFIG_DIR",
+        "OPENCODE_CONFIG",
+    ] {
+        let Some(raw) = std::env::var_os(name).filter(|p| !p.is_empty()) else {
+            continue;
+        };
+        let path = std::path::absolute(raw).map_err(|_| Error::outside())?;
+        let Some(global) = path.ancestors().find_map(|ancestor| {
+            let base = ancestor.canonicalize().ok()?;
+            Some(base.join(path.strip_prefix(ancestor).ok()?))
+        }) else {
+            return Err(Error::outside());
+        };
+        if global.starts_with(root)
+            && changes
+                .keys()
+                .any(|entry| root.join(entry).starts_with(&global))
+        {
+            return Err(Error::new(
+                3,
+                "OUTSIDE_ROOT",
+                format!(
+                    "Project setup would change global settings selected by {name}. Choose a separate checkout."
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn run(
     cwd: &Path,
     operation: Operation,
@@ -287,15 +326,6 @@ pub(crate) fn run(
     let (root, configured) = fs::location(cwd)?;
     let mut plan = Plan::new(&root)?;
     let status = matches!(operation, Operation::Status);
-    if !status
-        && ["HOME", "USERPROFILE", "CODEX_HOME", "CLAUDE_CONFIG_DIR"]
-            .iter()
-            .filter_map(std::env::var_os)
-            .filter_map(|s| std::fs::canonicalize(s).ok())
-            .any(|p| p == root)
-    {
-        return Err(Error::outside());
-    }
     let receipt_bytes = plan.read(RECEIPT)?;
     let mut receipt = Receipt::decode(receipt_bytes.as_deref())?;
     let (action, agent, next, explicit) = match operation {
@@ -360,6 +390,9 @@ pub(crate) fn run(
         plan.stage(RECEIPT, receipt_bytes, bytes)?;
     }
     let changes = plan.changes();
+    if !changes.is_empty() {
+        protect_global_settings(&root, &changes)?;
+    }
     let changed = !dry && !changes.is_empty();
     if changed {
         plan.commit()?;
