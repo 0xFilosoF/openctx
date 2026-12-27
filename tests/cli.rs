@@ -78,6 +78,8 @@ fn ids(packet: &Value) -> Vec<&str> {
 }
 #[path = "cli/git.rs"]
 mod git;
+#[path = "cli/mcp.rs"]
+mod mcp;
 #[path = "cli/operations.rs"]
 mod operations;
 #[path = "cli/policies.rs"]

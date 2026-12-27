@@ -5,6 +5,7 @@
 ### Added
 
 - Optional workspace policies require complete rules and a minimum trust level for matching paths. Use `pack --explain` to see their origins.
+- A read-only local `openctx mcp` server offers pack, search, get and impact over stdio.
 
 ## 0.1.2
 
