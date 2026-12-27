@@ -43,6 +43,27 @@ cmp "$src/skills/openctx-workflow/SKILL.md" printed.md
 run_cli skill install --target agents
 run_cli skill check --target agents
 cmp printed.md .agents/skills/openctx-workflow/SKILL.md
+
+# Exercise first setup without a host profile, Git checkout or client executable.
+# Removing one owner must keep shared Skills until the last removal.
+mkdir "$scratch/first-run"
+cd "$scratch/first-run"
+run_cli add codex --dry-run --format json > preview.json
+jq -e '.planned and (.changed | not)' preview.json > /dev/null
+test ! -e openctx.toml
+run_cli add codex --format json > connected.json
+jq -e '.changed and .eligible_rules == 0 and .clients.codex.capabilities.mcp == "configured"' connected.json > /dev/null
+run_cli add codex --format json | jq -e '.changed | not' > /dev/null
+run_cli add pi --no-mcp --format json | jq -e '.clients.pi.capabilities.mcp == "disabled"' > /dev/null
+run_cli remove codex --format json | jq -e '.preserved == []' > /dev/null
+run_cli skill check --target agents
+test ! -e .codex/config.toml
+run_cli remove pi --format json | jq -e '.preserved == []' > /dev/null
+test ! -e .openctx/clients.json
+test ! -e .agents/skills/openctx-workflow/SKILL.md
+test ! -e .agents/skills/openctx-author/SKILL.md
+test -f openctx.toml
+test -d knowledge
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
     printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 fi
