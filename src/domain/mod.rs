@@ -4,9 +4,11 @@
 //! assigned later, when the OKF reader interprets its bundle-relative path.
 
 mod config;
+mod delivery;
 mod request;
 pub(crate) use {
     config::*,
+    delivery::*,
     request::*,
     serde_json::{Value, json},
 };

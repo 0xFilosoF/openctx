@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (Unreleased)
+
+### Added
+
+- Optional workspace policies require complete rules and a minimum trust level for matching paths. Use `pack --explain` to see their origins.
+
 ## 0.1.2
 
 ### Upgrading from 0.1.1

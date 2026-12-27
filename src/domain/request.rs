@@ -109,6 +109,7 @@ pub(crate) struct Resolved {
     pub budget: Budget,
     pub explain: bool,
     pub comparison: Option<Comparison>,
+    pub delivery: Delivery,
 }
 
 impl Resolved {
@@ -270,6 +271,7 @@ impl Request {
             budget,
             explain: self.explain.unwrap_or_default(),
             comparison,
+            delivery: Delivery::default(),
         })
     }
 }

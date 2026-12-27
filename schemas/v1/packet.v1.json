@@ -311,6 +311,42 @@
     "ranking": {
       "type": "string"
     },
+    "requirements": {
+      "additionalProperties": false,
+      "properties": {
+        "matches": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        },
+        "min_trust": {
+          "enum": [
+            "unverified",
+            "machine-confirmed",
+            "human-reviewed"
+          ]
+        },
+        "origins": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "matches",
+        "origins",
+        "min_trust"
+      ],
+      "type": "object"
+    },
     "role": {
       "anyOf": [
         {

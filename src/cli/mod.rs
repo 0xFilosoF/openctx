@@ -223,7 +223,7 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
             *report_json = r.format == Some(Format::Json);
             r.as_of = cli.as_of.or(r.as_of);
             let p = project()?;
-            let req = resolve(&p, r, &git)?;
+            let req = resolve(&p, r, &git)?.with_policies(&p.config);
             req.check_scope()?;
             let delivered = Workspace::load(p)?.deliver(&req, partial, require_match)?;
             return Ok(Output {

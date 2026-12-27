@@ -1,0 +1,11 @@
+schema = 1
+
+[[bundles]]
+alias = "local"
+root = "knowledge"
+
+[[policies]]
+id = "delivery"
+paths = ["src/delivery/**"]
+require = ["local:rules/retry"]
+min_trust = "human-reviewed"

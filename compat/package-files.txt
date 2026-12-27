@@ -42,6 +42,7 @@ src/cli/args.rs
 src/cli/mod.rs
 src/cli/text.rs
 src/domain/config.rs
+src/domain/delivery.rs
 src/domain/mod.rs
 src/domain/request.rs
 src/eval.rs
