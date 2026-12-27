@@ -11,6 +11,12 @@ When preparing the release PR, remove `(Unreleased)` from that section. Use the 
 5. The first publication requires a maintainer API token. For subsequent releases, configure [Trusted Publishing](https://crates.io/docs/trusted-publishing) for `release.yml` and the protected `crates-io` environment. Run **Reviewed registry release** on `main` with the full reviewed SHA in `commit`. Approve the deployment only after reviewing all checks. Publish once.
 6. Verify the exact version in fresh CI with `cargo install openctx --version "=$VERSION" --locked`. The workflow passes the verified version from preflight to the smoke test. Check the version, packaged examples and Skill. Tag the same revision as `v<VERSION>` and publish reviewed notes with installation and upgrade guidance. For a faulty version, disclose the impact, document a known-good install command, yank if appropriate, and release a corrected version. Never replace a published archive.
 
+Run the optional [client transports](workflow.md#isolated-client-transport-check),
+[offline model comparison](semantic.md#offline-job) and [disposable Wiki.js job](wiki.md#optional-isolated-site-job)
+only in separately provisioned environments. Record exact versions, test
+conditions, limitations and any skipped jobs. Keep historical [agent trials](trials.md)
+with their authorized host. Ordinary CI needs none of those inputs.
+
 ```sh
 cargo fetch --locked
 cargo package --locked --list

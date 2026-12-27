@@ -66,6 +66,14 @@ The [raw run](../benches/linux.json) used Linux x86_64, Rust 1.94.0, a Ryzen 7 5
 
 Peak resident memory reported by Linux wait4 for the benchmark process tree was 46,340 KiB. The in-memory harness reported 45,524 KiB. The engineering target is below 256 MiB. The packet used 16,336 bytes. These measurements exclude compilation.
 
+The [0.2.0 run](../benches/linux-0.2.0.json) used the same harness on
+Linux x86_64 with Rust 1.94.0, four logical CPUs on a Ryzen 7 5800X and
+the default `lexical-v2` build. Fresh processes on a warm filesystem took
+188.845 ms median and 206.168 ms p95. Calls with a reusable index took
+3.247 ms median and 3.504 ms p95. Peak process RSS was 38,604 KiB, with
+37,248 KiB reported by the index harness. The 16,336-byte packets matched
+across runs. These are local observations with no cold-cache measurement.
+
 ## Optional offline model study
 
 Use [the pinned local profile and comparison job](semantic.md#offline-job) for multilingual discovery. The separate corpus, threshold and timings do not change the frozen lexical gate. The optional profile exceeds the default installation's memory target.
