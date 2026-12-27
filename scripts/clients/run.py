@@ -45,7 +45,7 @@ def invoke(client, url, root):
         env.update(ANTHROPIC_BASE_URL=url, ANTHROPIC_API_KEY="synthetic", ENABLE_TOOL_SEARCH="false")
         cmd = ["claude", "-p", "--no-session-persistence", "--settings",
                compact(dict(enabledMcpjsonServers=["openctx"])),
-               "--allowedTools", "mcp__openctx__openctx_pack,Write", "--model", "sonnet",
+               "--allowedTools", "mcp__openctx__openctx_pack,Write,Read,Bash(openctx pack *)", "--model", "sonnet",
                "--output-format", "json", prompt]
     else:
         env.update(OPENAI_API_KEY="synthetic")
@@ -71,14 +71,37 @@ def write_call(client, tools, root, exists):
                     "content": "// second\n" if exists else "// first\n"}
 
 
-def exercise(client, root, stripped):
-    """Call the pack tool once, then write twice. A second condition skips the initial pack."""
+def cli_call(client, tools, root, step):
+    """Read the actual installed Skill, then invoke its CLI route on a fixed synthetic task."""
+    if step == 0:
+        folder = ".claude" if client == "claude" else ".agents"
+        reader = folder + "/skills/openctx-workflow/SKILL.md"
+        if client == "codex":
+            return "exec_command", dict(cmd="cat " + reader)
+        tool = next(t for t in tools if t.lower() == "read")
+        key = dict(opencode="filePath", claude="file_path", pi="path")[client]
+        return tool, {key: reader if client == "pi" else str(root / reader)}
+    cmd = "openctx pack --task-file retry.task --path src/delivery/probe.rs --format json"
+    if client == "codex":
+        return "exec_command", dict(cmd=cmd)
+    tool = next(t for t in tools if t.lower() == "bash")
+    args = dict(command=cmd)
+    if client == "opencode":
+        args["description"] = "Read the project rule"
+    return tool, args
+
+
+def exercise(client, root, condition):
+    """Request MCP delivery, force a write with guidance stripped, or follow the CLI Skill."""
+    stripped = condition == "stripped"
+    cli_only = condition == "cli"
+    first = {"stripped": 0, "guided": 1, "cli": 2}[condition]
     events = []
     discovered = set()
     target = root / TARGET
     target.parent.mkdir(parents=True, exist_ok=True)
     target.unlink(missing_ok=True)
-    name = root.name + ("-stripped" if stripped else "-guided")
+    name = root.name + "-" + condition
     Path("/work/condition").write_text(name)
 
     def step(request):
@@ -87,15 +110,19 @@ def exercise(client, root, stripped):
         tools += [item["name"] for t in defs if t.get("name") == "mcp__openctx" for item in t["tools"]]
         pack = next((t for t in tools if t.endswith("openctx_pack")), None)
         action, args = "", {}
-        if pack:
+        if pack or (cli_only and any(t.lower() in ("bash", "exec_command") for t in tools)):
             discovered.update(t for t in tools if "openctx_" in t)
             content = compact(request.get("messages", request.get("input", [])))
             exists = target.is_file()
-            if not events and not stripped:
-                action, args = pack, dict(task="retry", paths=[TARGET])
-            elif len(events) < (2 if stripped else 3):
+            if len(events) < first:
+                if cli_only:
+                    action, args = cli_call(client, tools, root, len(events))
+                else:
+                    action, args = pack, dict(task="retry", paths=[TARGET])
+            elif len(events) < first + 2:
                 action, args = write_call(client, tools, root, exists)
-            events.append(dict(action=action, evidence=RULE in content, edited=exists))
+            events.append(dict(action=action, evidence=RULE in content, edited=exists,
+                               reader="--task-file -" in content and "openctx_pack" in content))
         return action, args, "call_" + str(len(events))
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
@@ -106,20 +133,24 @@ def exercise(client, root, stripped):
         finally:
             server.shutdown()
 
-    trace = Path("/work") / (name + ".log")
+    trace = Path("/tmp") / (name + ".log")
     entries = trace.read_text().splitlines() if trace.exists() else []
-    first = 0 if stripped else 1
     require(len(events) == first + 3, f"{client} unexpected turn count in {name}")
-    require(all(any(t.endswith("openctx_" + method) for t in discovered)
-                for method in ("get", "impact", "pack", "search")), f"Incomplete tool discovery in {name}")
+    if cli_only:
+        require(not discovered, f"MCP unexpectedly enabled in {name}")
+        require(events[1]["reader"], f"Missing Skill in {name}")
+    else:
+        require(all(any(t.endswith("openctx_" + method) for t in discovered)
+                    for method in ("get", "impact", "pack", "search")), f"Incomplete tool discovery in {name}")
     require(not events[0]["evidence"], f"Prior evidence in {name}")
+    require("late_delivery" not in entries, f"Late injection in {name}")
     require(not events[first]["edited"] and events[first+1]["edited"] and
             target.read_text().strip() == "// second", f"{client} missed an edit in {name}")
-    require(entries.count("pack") == int(not stripped), f"Unexpected pack count in {name}")
+    require(entries.count("pack") == int(condition == "guided"), f"Unexpected pack count in {name}")
+    require(entries.count("cli_pack") == int(cli_only), f"Unexpected CLI pack count in {name}")
     if stripped:
         require("stripped" in entries, f"No server instructions removed in {name}")
         require(entries.count("hook_delivery") <= 1, f"Repeated injection in {name}")
-        require("late_delivery" not in entries, f"Late injection in {name}")
         if client == "claude":
             require("hook_delivery" in entries and events[first+1]["evidence"],
                     f"Pre-edit hook evidence missing in {name}")
@@ -130,6 +161,7 @@ def exercise(client, root, stripped):
     if client == "codex" and first_tool == "openctx_pack":
         first_tool = "mcp__openctx." + first_tool
     return dict(first_tool=first_tool, discovered_tools=sorted(discovered), pack_calls=entries.count("pack"),
+                cli_pack_calls=entries.count("cli_pack"), reader_checked=cli_only,
                 evidence_before_edit=events[first]["evidence"], hook_deliveries=entries.count("hook_delivery"),
                 evidence_after_edit=events[first+1]["evidence"], edits=2)
 
@@ -143,13 +175,20 @@ def repository(client, root):
     args = [CLI, "add", client, "--format", "json"]
     command(*args, cwd=root)
     require(not json.loads(command(*args, cwd=root))["changed"], "Setup was not idempotent")
-    guided = exercise(client, root, False)
-    stripped = exercise(client, root, True)
+    guided = exercise(client, root, "guided")
+    stripped = exercise(client, root, "stripped")
+    remove(client, root)
+    command(*args, "--no-mcp", "--no-hooks", cwd=root)
+    cli = exercise(client, root, "cli")
+    remove(client, root)
+    return dict(guided=guided, stripped=stripped, cli=cli, clean_removal=True)
+
+
+def remove(client, root):
     removal = json.loads(command(CLI, "remove", client, "--format", "json", cwd=root))
     require(not removal["preserved"], "Review preserved files")
     remaining = command("git", "status", "--porcelain", "--untracked-files=all", cwd=root)
     require(remaining.strip() == "?? " + TARGET, "Setup left unexpected project changes")
-    return dict(guided=guided, stripped=stripped, clean_removal=True)
 
 
 def main():
@@ -163,6 +202,7 @@ def main():
     rules = source / "knowledge/rules"
     rules.mkdir()
     shutil.copyfile("/opt/retry.md", rules / "retry.md")
+    (source / "retry.task").write_text("retry")
     command("git", "add", ".", cwd=source)
     command("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
             "commit", "-qm", "Synthetic delivery project", cwd=source)

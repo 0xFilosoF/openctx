@@ -164,8 +164,11 @@ uses its own scratch space and synthetic credentials. Only the test
 projects receive the required client approvals. Loopback responses
 request actual MCP calls and file operations. A local wrapper counts packs
 and hook deliveries, and removes server guidance for the second condition.
-The resulting JSON reports tool discovery, two edits, when the rule became
-visible and the removal check. No real API key or user profile is needed.
+The third condition reinstalls with `--no-mcp --no-hooks`. It reads the
+installed workflow Skill and calls the local CLI with a synthetic task file.
+The resulting JSON reports tool discovery, two edits per condition, when the
+rule became visible and the removal check. No real API key or user profile
+is needed.
 
 ## Client trial record
 
@@ -203,6 +206,12 @@ the receipt on repeat writes. Codex listed both hooks as untrusted even
 after project trust. Review them separately in the host. The Rust suite
 exercises the hook payload directly, including denied rules. The two other
 adapters rely on the Skill and CLI when guidance is missing. Do not treat
-advisory fallback as a gate. Removal left the original workspace, knowledge
-and synthetic edited file. No model API, private task, client credential or
-host profile was used.
+advisory fallback as a gate.
+
+In the third condition the stub requested a Skill read, a shell command
+and two edits. Codex used `exec_command`, Claude Code used `Read` and
+`Bash`, and OpenCode and pi used `read` and `bash`. All four clients saw
+the workflow instructions and received the rule via one CLI call per
+checkout before the first edit. No MCP tools were exposed. Removal after
+each setup left the original workspace, knowledge and synthetic edited file.
+No model API, private task, client credential or host profile was used.

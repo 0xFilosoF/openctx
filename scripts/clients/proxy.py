@@ -14,15 +14,18 @@ def main():
     if Path(__file__) != Path("/commands/openctx") or not Path("/work/condition").is_file():
         raise SystemExit("Use scripts/client_trial.py")
     args = sys.argv[1:]
-    if args[:1] not in (["hook"], ["mcp"]):
+    if args[:1] not in (["hook"], ["mcp"], ["pack"]):
         os.execv(EXE, [EXE, *args])
     condition = Path("/work/condition").read_text()
-    trace = Path("/work") / (condition + ".log")
+    trace = Path("/tmp") / (condition + ".log")
 
     def record(event):
         with trace.open("a") as out:
             print(event, file=out)
 
+    if args[0] == "pack":
+        record("cli_pack")
+        os.execv(EXE, [EXE, *args])
     if args[0] == "hook":
         data = sys.stdin.buffer.read()
         result = subprocess.run([EXE, *args], input=data, capture_output=True, timeout=9)
