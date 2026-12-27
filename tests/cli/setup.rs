@@ -278,9 +278,10 @@ fn first_edit_hook_covers_real_paths_and_reuses_only_current_evidence() {
     assert!(
         v["hookSpecificOutput"]["additionalContext"]
             .as_str()
-            .unwrap()
-            .contains("receipt")
+            .is_some_and(|text| text.contains("receipt")),
+        "{v}"
     );
+    event["cwd"] = json!(cwd);
     assert_eq!(hook(cwd, "claude", event.clone()), json!({}));
     rule(cwd, "retry", "x-openctx-paths: [src/**]\n", "updated");
     assert!(
@@ -328,6 +329,53 @@ fn first_edit_hook_covers_real_paths_and_reuses_only_current_evidence() {
     let post = json!({"session_id":"fixture","hook_event_name":"PostToolUse","tool_name":"mcp__openctx__openctx_pack","tool_input":{"paths":["src/delivery/a"]},"tool_response":{"structuredContent":packet}});
     assert_eq!(hook(cwd, "claude", post), json!({}));
     assert_eq!(hook(cwd, "claude", event), json!({}));
+}
+
+#[cfg(unix)]
+#[test]
+fn host_paths_can_use_an_alias_for_the_parent_of_a_workspace() {
+    let temp = tempdir().unwrap();
+    let root = temp.path().join("real/project");
+    let alias = temp.path().join("alias/project");
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(temp.path().join("other/project/src")).unwrap();
+    std::os::unix::fs::symlink(temp.path().join("real"), temp.path().join("alias")).unwrap();
+    fs::create_dir(root.join("knowledge")).unwrap();
+    let bundle = alias.join("knowledge");
+    ok(
+        &root,
+        &["add", "claude", "--root", bundle.to_str().unwrap()],
+    );
+    rule(&root, "retry", "x-openctx-paths: [src/**]\n", "receipt");
+    let mut event = json!({"session_id":"fixture","hook_event_name":"PreToolUse","tool_name":"Write",
+        "tool_input":{"file_path":alias.join("src/new/file.rs")}});
+    let result = hook(&root, "claude", event.clone());
+    assert!(
+        result["hookSpecificOutput"]["additionalContext"]
+            .as_str()
+            .is_some_and(|text| text.contains("receipt")),
+        "{result}"
+    );
+    event["cwd"] = json!(alias.join("src"));
+    event["tool_input"]["file_path"] = json!("new/file.rs");
+    assert_eq!(hook(&root, "claude", event.clone()), json!({}));
+    for outside in [
+        alias.join("src/../other.rs"),
+        temp.path().join("other/project/src/elsewhere.rs"),
+    ] {
+        event["tool_input"]["file_path"] = json!(outside);
+        assert_eq!(
+            hook(&root, "claude", event.clone())["hookSpecificOutput"]["permissionDecision"],
+            "deny"
+        );
+    }
+    event["cwd"] = json!(temp.path().join("other/project"));
+    event["tool_input"]["file_path"] = json!("src/new/file.rs");
+    assert_eq!(
+        hook(&root, "claude", event)["hookSpecificOutput"]["permissionDecision"],
+        "deny"
+    );
+    assert!(!root.join("src/new").exists());
 }
 
 #[test]

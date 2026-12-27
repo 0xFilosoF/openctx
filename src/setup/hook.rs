@@ -2,7 +2,7 @@
 //! tool commands or record the task, tool output, session ID or evidence.
 
 use {
-    super::Agent,
+    super::{Agent, workspace_relative},
     crate::{adapters::fs, app::Workspace, domain::*, retrieval},
     std::{
         collections::BTreeSet,
@@ -23,9 +23,13 @@ fn blocked(reason: &str) -> Value {
 }
 
 /// Host paths may be absolute or relative to a nested working directory.
-fn target(root: &Path, cwd: &Path, raw: &str) -> Result<String> {
-    let file = cwd.join(raw);
-    let rel = file.strip_prefix(root).map_err(|_| Error::outside())?;
+fn target(root: &Path, relative_cwd: &Path, raw: &str) -> Result<String> {
+    let path = Path::new(raw);
+    let rel = if path.is_absolute() {
+        workspace_relative(root, path)?.to_owned()
+    } else {
+        relative_cwd.join(path)
+    };
     code_path(rel.to_str().ok_or_else(Error::outside)?)
 }
 
@@ -109,14 +113,10 @@ fn acknowledged(data: &Value, ws: &Workspace, req: &Resolved) -> bool {
 fn evaluate(agent: Agent, cwd: &Path, event: &Value) -> Result<(Value, Option<fs::Plan>)> {
     let post = event["hook_event_name"] == POST;
     let project = fs::discover(cwd, None, None)?;
-    let base = event["cwd"]
-        .as_str()
-        .map_or_else(|| cwd.to_owned(), PathBuf::from);
-    if !base.starts_with(&project.root) {
-        return Err(Error::outside());
-    }
+    let base = event["cwd"].as_str().map_or(cwd, Path::new);
+    let relative_cwd = workspace_relative(&project.root, base)?;
     let mut request = Request::new();
-    request.paths = paths(&project.root, &base, event)?;
+    request.paths = paths(&project.root, relative_cwd, event)?;
     request.format = Some(Format::Json);
     request.max_bytes = Some(project.config.selection.max_bytes.min(16 << 10));
     let now = OffsetDateTime::now_utc();

@@ -193,6 +193,36 @@ fn route(plan: &Plan, agent: Agent, no_mcp: bool, no_hooks: bool) -> Result<Rout
     Ok(Route { mcp, hooks, jsonc })
 }
 
+/// The CLI canonicalizes its working directory. A host may use a normal
+/// Windows drive path or a symlinked parent such as /var on macOS. Match
+/// the workspace directory itself and keep the path below it lexical.
+/// A pending edit may name a file whose parents do not yet exist.
+fn workspace_relative<'a>(root: &Path, path: &'a Path) -> Result<&'a Path> {
+    use std::path::Component;
+
+    if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
+        return Err(Error::outside());
+    }
+    if let Ok(relative) = path.strip_prefix(root) {
+        return Ok(relative);
+    }
+    // Never probe a network share or device supplied by a hook.
+    #[cfg(windows)]
+    if !matches!(
+        path.components().next(),
+        Some(Component::Prefix(p)) if matches!(p.kind(), std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_))
+    ) {
+        return Err(Error::outside());
+    }
+    let alias = path
+        .ancestors()
+        .find(|dir| {
+            dir.file_name() == root.file_name() && dir.canonicalize().is_ok_and(|p| p == root)
+        })
+        .ok_or_else(Error::outside)?;
+    path.strip_prefix(alias).map_err(|_| Error::outside())
+}
+
 fn workspace(
     root: &Path,
     configured: bool,
@@ -203,7 +233,7 @@ fn workspace(
         .map(|raw| {
             let raw = Path::new(raw);
             let path = if raw.is_absolute() {
-                raw.strip_prefix(root).map_err(|_| Error::outside())?
+                workspace_relative(root, raw)?
             } else {
                 raw
             };
