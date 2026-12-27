@@ -54,4 +54,4 @@ Peak resident memory reported by Linux wait4 for the benchmark process tree was 
 
 ## Optional agent study
 
-Keep the model, repository revision, time, permissions and acceptance tests fixed. Compare independent clean sessions using project guidance alone, guidance plus a short index and bundle access, and the same index with openctx and its workflow. Include implementation, review, planning, a client handoff, missing evidence and a mechanical change. Record first-attempt success, incorrect rule use, human correction minutes, calls, latency, cost to acceptance, failures and sample size. Use the [client trial record](workflow.md) and report untested clients. No external client study has run.
+See the [trial runner, scripted results and reporting template](trials.md). Historical client sessions require separate authorization. Evidence delivery, complete delivery and application are separate observations.
