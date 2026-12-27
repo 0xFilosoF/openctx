@@ -11,6 +11,7 @@ Usage: openctx [OPTIONS] <COMMAND>
 
 Commands:
   init     Create a workspace config and an empty knowledge directory
+  mcp      Serve read-only tools over local MCP stdio. Use --as-of to pin a handoff
   version  Show binary, ranking, OKF pin and wire versions
   check    Report conformance, quality and policy findings
   search   Discover direct matches without graph expansion
@@ -70,6 +71,46 @@ Options:
 
       --dry-run
 
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx mcp`
+
+```text
+Serve read-only tools over local MCP stdio. Use --as-of to pin a handoff
+
+Usage: openctx mcp [OPTIONS]
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --min-trust <MIN_TRUST>
+          Raise the minimum trust level for all tool calls
+
+          [possible values: unverified, machine-confirmed, human-reviewed]
+
+      --config <FILE>
+          Read a specific workspace configuration
 
       --bundle <DIR>
           Use a single local OKF root with default settings

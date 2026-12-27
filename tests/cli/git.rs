@@ -150,3 +150,42 @@ fn impact_is_one_reverse_hop_and_git_is_explicit() {
         response(cwd, &["impact", "--base", "HEAD~1"], 2);
     }
 }
+
+#[test]
+fn policy_follows_both_sides_of_a_committed_rename() {
+    if Git::new("git").arg("--version").output().is_err() {
+        return;
+    }
+    let dir = project();
+    let cwd = dir.path();
+    write(
+        cwd,
+        "openctx.toml",
+        &format!(
+            "{}\n[[policies]]\nid='moved'\npaths=['moved/**']\nrequire=['local:other']\n",
+            include_str!("../../fixtures/policy/openctx.toml")
+        ),
+    );
+    write(
+        cwd,
+        "knowledge/rules/retry.md",
+        include_str!("../../fixtures/policy/reviewed.md"),
+    );
+    write(
+        cwd,
+        "knowledge/other.md",
+        include_str!("../../fixtures/policy/reviewed.md"),
+    );
+    write(cwd, "src/delivery/a.rs", "test");
+    git(cwd, &["init", "-q"]);
+    commit(cwd, "before");
+    fs::create_dir(cwd.join("moved")).unwrap();
+    fs::rename(cwd.join("src/delivery/a.rs"), cwd.join("moved/a.rs")).unwrap();
+    commit(cwd, "after");
+    let p = ok(cwd, &["pack", "--base", "HEAD~1", "--explain"]);
+    assert_eq!(
+        p["requirements"]["matches"],
+        json!({"delivery":["src/delivery/a.rs"],"moved":["moved/a.rs"]})
+    );
+    assert_eq!(ids(&p), ["local:other", "local:rules/retry"]);
+}

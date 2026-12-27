@@ -57,6 +57,12 @@ pub(super) enum Action {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Serve read-only tools over local MCP stdio. Use --as-of to pin a handoff.
+    Mcp {
+        /// Raise the minimum trust level for all tool calls.
+        #[arg(long, value_enum)]
+        min_trust: Option<Trust>,
+    },
     /// Show binary, ranking, OKF pin and wire versions.
     Version,
     /// Report conformance, quality and policy findings.

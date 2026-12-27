@@ -75,7 +75,7 @@ openctx pack --path src/delivery/send.rs --max-bytes 8192
 openctx impact --path src/delivery/send.rs
 ```
 
-For private task text, pass `--task-file -` and supply UTF-8 on stdin. The task is omitted from output. For machine use pass `--format json`. Successful commands write one LF-terminated result on stdout. Errors go to stderr with empty stdout. Size and timing from `--stats` go to stderr on success.
+For private task text, pass `--task-file -` and supply UTF-8 on stdin. The task is omitted from output. For machine use pass `--format json`. Outside MCP, successful commands write one LF-terminated result on stdout. Errors go to stderr with empty stdout. Size and timing from `--stats` go to stderr on success.
 
 The nearest `openctx.toml` up to and including the first Git boundary sets the workspace. Its parent anchors paths. Use `--config FILE` for another workspace or `-C DIR` to change the starting directory. The [example configuration](examples/delivery/openctx.toml) shows every default. Repeat `[[bundles]]` for separate local roots with unique aliases. A missing root fails the command.
 
@@ -84,10 +84,15 @@ The nearest `openctx.toml` up to and including the first Git boundary sets the w
 - IDs combine the alias and the relative Markdown path without the final extension, such as `local:rules/retry`. A nonempty string `type` is enough to define a concept.
 - `x-openctx-paths` adds case-sensitive workspace globs. Rules for the changed paths come before text matches. `*` stays within one component and `**` can cross directories. `x-openctx-roles` boosts relevant records. `x-openctx-owner` supplies the review contact in impact reports.
 - `x-openctx-requires` lists same-bundle paths such as `["/rules/identity.md"]`. Each `--require ID` and its dependencies must appear in full. An impossible requirement fails the request.
+- Optional [workspace policies](https://github.com/0xFilosoF/openctx/blob/main/docs/adr/0005-path-policies.md) turn changed paths into mandatory IDs and a packet-wide trust floor. Use `pack --explain` to inspect matching paths and origins. Enforce protected checks from a trusted checkout.
 - Defaults are 16,384 UTF-8 bytes and eight concepts. For a tokenizer build, use `--budget 2048 --tokenizer cl100k_base`. Limits cover the final serialization, including the last newline. Only complete sections or blocks can replace optional bodies.
 - A packet reports `ok`, `partial` or `empty`. `partial` means that a rule was omitted or cut. Review warnings, omission counts and items with `excerpt`, and read a cut rule in full with `openctx get`. `--require-match` makes an empty lookup fail. `--allow-partial` permits recoverable format failures only. `--original` on get and `--all-statuses` on search are audit views.
 - For a reproducible handoff, fix `--as-of`, pass `--expect-snapshot` and repeat shared `--require` IDs. A role is a relevance hint. `--only` limits ranking within a snapshot that still reads every configured root. Configure separate workspaces for different access rights.
 - Only `--base REV` uses Git. `--head REV` defaults to HEAD. The changes since their merge base are compared with local knowledge. A shallow clone may lack that commit, so fetch the full history in CI. Record the code revision separately for non-Git requests.
+
+## Local tools
+
+Run `openctx mcp` as a [read-only stdio server](https://github.com/0xFilosoF/openctx/blob/main/docs/adr/0006-local-mcp.md) from the authorized project directory. It serves `openctx_pack`, `openctx_search`, `openctx_get` and `openctx_impact`. Set `--as-of` on startup for a pinned handoff. Other commands run independently of the server.
 
 ## Exit codes
 

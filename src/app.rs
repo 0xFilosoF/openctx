@@ -82,7 +82,9 @@ impl Workspace {
     /// # }
     /// ```
     pub fn pack(&self, request: &str) -> Result<String> {
-        let req = decode(request)?.resolve(&self.index.config, OffsetDateTime::now_utc(), None)?;
+        let req = decode(request)?
+            .resolve(&self.index.config, OffsetDateTime::now_utc(), None)?
+            .with_policies(&self.index.config);
         Ok(self.deliver(&req, false, false)?.bytes)
     }
 

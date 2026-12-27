@@ -36,12 +36,15 @@ src/adapters/fs/mod.rs
 src/adapters/fs/snapshot.rs
 src/adapters/fs/write.rs
 src/adapters/git.rs
+src/adapters/mcp/mod.rs
+src/adapters/mcp/tools.rs
 src/adapters/mod.rs
 src/app.rs
 src/cli/args.rs
 src/cli/mod.rs
 src/cli/text.rs
 src/domain/config.rs
+src/domain/delivery.rs
 src/domain/mod.rs
 src/domain/request.rs
 src/eval.rs

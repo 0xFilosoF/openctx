@@ -90,6 +90,7 @@ struct Fitter<'a> {
     hits: BTreeMap<usize, &'a Hit>,
     /// Snapshot warnings. Any of them makes the packet partial.
     scan: Vec<Value>,
+    requirements: Option<Value>,
 }
 impl Fitter<'_> {
     /// Convert a body byte range to a citation with inclusive source line numbers.
@@ -161,6 +162,9 @@ impl Fitter<'_> {
         let mut packet = json!({"schema":"packet.v1","outcome":outcome,"snapshot_id":self.index.snapshot,
             "code_ref":req.comparison.as_ref().map(|r|&r.head),"as_of":utc(req.as_of),"ranking":RANKING,
             "role":req.role,"policy":req.policy,"budget":req.budget,"items":items,"omitted":state.omitted,"warnings":warnings});
+        if let Some(requirements) = &self.requirements {
+            packet["requirements"] = requirements.clone();
+        }
         if let Some(c) = &req.comparison {
             packet["code_base"] = json!(c.base);
             packet["code_scope"] = json!(
@@ -247,6 +251,36 @@ fn too_small() -> Error {
     )
 }
 
+/// Record the effective IDs once, including redirects and prerequisites of policy roots.
+fn explain_requirements(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<Option<Value>> {
+    if !req.explain || req.delivery.matches.is_empty() {
+        return Ok(None);
+    }
+    let mut delivery = req.delivery.clone();
+    for h in ranked.hits.iter().filter(|h| h.required) {
+        let root = &index.docs[h.doc].id;
+        for old in &h.redirects {
+            delivery
+                .origins
+                .entry(root.clone())
+                .or_default()
+                .insert(format!("redirect:{old}"));
+        }
+        let deps = closure(index, h.doc, req)
+            .map_err(|why| Error::required(format!("Cannot deliver {root} ({why}).")))?;
+        for i in deps.keys() {
+            delivery
+                .origins
+                .entry(index.docs[*i].id.clone())
+                .or_default()
+                .insert(format!("requires:{root}"));
+        }
+    }
+    let mut report = json!(delivery);
+    report["min_trust"] = json!(req.policy.min_trust);
+    Ok(Some(report))
+}
+
 /// Build a packet from ranked hits. Required concepts and their obligations must fit in full.
 pub(crate) fn pack(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<Rendered> {
     let fitter = Fitter {
@@ -254,6 +288,7 @@ pub(crate) fn pack(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<Ren
         req,
         hits: ranked.hits.iter().map(|h| (h.doc, h)).collect(),
         scan: index.warnings(),
+        requirements: explain_requirements(index, req, ranked)?,
     };
     admit(&fitter, ranked, None)
 }

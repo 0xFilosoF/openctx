@@ -9,7 +9,7 @@ mod yaml;
 
 use {
     crate::domain::*,
-    globset::{GlobBuilder, GlobMatcher},
+    globset::GlobMatcher,
     links::Target,
     std::collections::{BTreeMap, BTreeSet},
     time::OffsetDateTime,
@@ -307,16 +307,8 @@ impl Reader<'_> {
         };
         let mut patterns = Vec::new();
         for pattern in self.extension(&data, "x-openctx-paths").unwrap_or_default() {
-            if pattern.len() <= 256
-                && relative(&pattern)
-                && !pattern.starts_with('!')
-                && !pattern.contains(['{', '}'])
-                && let Ok(glob) = GlobBuilder::new(&pattern)
-                    .literal_separator(true)
-                    .backslash_escape(false)
-                    .build()
-            {
-                patterns.push((pattern, glob.compile_matcher()))
+            if let Some(glob) = path_glob(&pattern) {
+                patterns.push((pattern, glob))
             } else {
                 self.policy("BAD_PATTERN", "Ignoring unsupported path pattern.")
             }

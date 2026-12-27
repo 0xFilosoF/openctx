@@ -295,7 +295,8 @@ pub(crate) fn evaluate(
         }
         let req = std::mem::take(&mut case.request)
             .resolve(&index.config, at, None)
-            .map_err(|_| invalid())?;
+            .map_err(|_| invalid())?
+            .with_policies(&index.config);
         let slice = if !req.task.trim().is_empty() {
             "task_text"
         } else if !req.paths.is_empty() {

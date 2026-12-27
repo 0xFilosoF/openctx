@@ -154,6 +154,27 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
         )
     };
     let value = match cli.command {
+        Action::Mcp { min_trust } => {
+            if cli.format.is_some() || cli.stats {
+                return Err(Error::usage("MCP owns stdout. Omit --format and --stats."));
+            }
+            let p = project()?;
+            let file = if cli.bundle.is_some() {
+                None
+            } else {
+                Some(
+                    cli.config
+                        .map_or_else(|| p.root.join("openctx.toml"), |path| cwd.join(path)),
+                )
+            };
+            let at = cli
+                .as_of
+                .as_deref()
+                .map(|s| parse_time(Some(s), now))
+                .transpose()?;
+            crate::adapters::mcp::serve(p, file, min_trust, at)?;
+            return Ok(Output::new(String::new()));
+        }
         Action::Version => {
             let pin = profile();
             let features: Vec<_> = cfg!(feature = "tokenizer")
@@ -223,7 +244,7 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
             *report_json = r.format == Some(Format::Json);
             r.as_of = cli.as_of.or(r.as_of);
             let p = project()?;
-            let req = resolve(&p, r, &git)?;
+            let req = resolve(&p, r, &git)?.with_policies(&p.config);
             req.check_scope()?;
             let delivered = Workspace::load(p)?.deliver(&req, partial, require_match)?;
             return Ok(Output {

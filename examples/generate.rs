@@ -128,6 +128,11 @@ fn packet() -> Value {
             "outcome":choices("ok partial empty"),"snapshot_id":pattern(HASH),"code_ref":code_ref(),"code_base":code_ref(),"as_of":time(),"ranking":string(),
             "role":nullable(pattern(ALIAS)),"policy":object("allow_stale allow_drafts min_trust",json!({"allow_stale":bool_schema(),"allow_drafts":bool_schema(),"min_trust":trust()}),false),
             "budget":object("unit limit",json!({"unit":choices("bytes tokens"),"tokenizer":string(),"limit":number()}),false),
+            "requirements":object("matches origins min_trust",json!({
+                "matches":{"type":"object","additionalProperties":array(string())},
+                "origins":{"type":"object","additionalProperties":array(string())},
+                "min_trust":trust()
+            }),true),
             "items":array(item),"omitted":{"type":"object","additionalProperties":number()},
             "omitted_samples":array(object("id reason",json!({"id":id(),"reason":string()}),false)),
             "warnings":warnings()

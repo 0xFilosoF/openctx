@@ -13,6 +13,8 @@ pub(crate) const TASK_LIMIT: usize = 64 << 10;
 pub(crate) struct Config {
     pub schema: u32,
     pub bundles: Vec<Bundle>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub policies: Vec<PathPolicy>,
     #[serde(default)]
     pub selection: Selection,
     #[serde(default)]
@@ -94,6 +96,7 @@ impl Config {
                 alias: "local".into(),
                 root,
             }],
+            policies: Vec::new(),
             selection: Selection::default(),
             limits: Limits::default(),
         }
@@ -144,6 +147,7 @@ impl Config {
                 return Err(Error::config("Bundle roots must not overlap."));
             }
         }
+        PathPolicy::validate(&mut cfg.policies)?;
         let s = &cfg.selection;
         if !(512..=MAX_BYTES).contains(&s.max_bytes)
             || !(1..=64).contains(&s.max_items)
