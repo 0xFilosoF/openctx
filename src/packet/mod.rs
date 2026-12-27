@@ -23,6 +23,8 @@ pub(crate) struct Rendered {
     pub size: usize,
     pub outcome: &'static str,
     pub ids: Vec<String>,
+    /// A cited excerpt counts as an ID but cannot establish full delivery.
+    pub full_ids: Vec<String>,
 }
 
 /// Count UTF-8 bytes or ordinary `cl100k_base` tokens in the serialized output.
@@ -197,6 +199,12 @@ impl Fitter<'_> {
                         size,
                         outcome,
                         ids,
+                        full_ids: state
+                            .picks
+                            .iter()
+                            .filter(|p| p.excerpt.is_none())
+                            .map(|p| self.index.docs[p.doc].id.clone())
+                            .collect(),
                     });
                 }
             }
@@ -252,9 +260,9 @@ fn too_small() -> Error {
 }
 
 /// Record the effective IDs once, including redirects and prerequisites of policy roots.
-fn explain_requirements(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<Option<Value>> {
+fn explain_requirements(index: &Index, req: &Resolved, ranked: &Ranked) -> Option<Value> {
     if !req.explain || req.delivery.matches.is_empty() {
-        return Ok(None);
+        return None;
     }
     let mut delivery = req.delivery.clone();
     for h in ranked.hits.iter().filter(|h| h.required) {
@@ -266,9 +274,7 @@ fn explain_requirements(index: &Index, req: &Resolved, ranked: &Ranked) -> Resul
                 .or_default()
                 .insert(format!("redirect:{old}"));
         }
-        let deps = closure(index, h.doc, req)
-            .map_err(|why| Error::required(format!("Cannot deliver {root} ({why}).")))?;
-        for i in deps.keys() {
+        for i in ranked.groups[&h.doc].dependencies.keys() {
             delivery
                 .origins
                 .entry(index.docs[*i].id.clone())
@@ -278,7 +284,7 @@ fn explain_requirements(index: &Index, req: &Resolved, ranked: &Ranked) -> Resul
     }
     let mut report = json!(delivery);
     report["min_trust"] = json!(req.policy.min_trust);
-    Ok(Some(report))
+    Some(report)
 }
 
 /// Build a packet from ranked hits. Required concepts and their obligations must fit in full.
@@ -288,18 +294,41 @@ pub(crate) fn pack(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<Ren
         req,
         hits: ranked.hits.iter().map(|h| (h.doc, h)).collect(),
         scan: index.warnings(),
-        requirements: explain_requirements(index, req, ranked)?,
+        requirements: explain_requirements(index, req, ranked),
     };
-    admit(&fitter, ranked, None)
+    let required = mandatory(&fitter, ranked)?;
+    admit(&fitter, ranked, &required, None)
 }
 
-/// Try mandatory groups first, then optional hits in rank order.
+/// Preserve the established root order and the full text of every prerequisite.
+fn mandatory(fitter: &Fitter<'_>, ranked: &Ranked) -> Result<State> {
+    let mut state = State {
+        omitted: ranked.gaps.clone(),
+        ..State::default()
+    };
+    for (&doc, group) in &ranked.groups {
+        if state.picks.iter().any(|pick| pick.doc == doc) {
+            continue;
+        }
+        state.add(doc, true, fitter.hits[&doc].redirects.clone());
+        for (&dependency, redirects) in &group.dependencies {
+            state.add(dependency, true, redirects.clone());
+        }
+        if state.picks.len() > fitter.req.max_items || fitter.fit(&state).is_none() {
+            return Err(too_small());
+        }
+    }
+    Ok(state)
+}
+
+/// Admit optional hits in rank order, starting with the already fitted mandatory groups.
 ///
 /// If the omission summary overflows the first pass, reserve its size on
 /// the second pass. This lets smaller excerpts use the remaining budget.
 fn admit(
     fitter: &Fitter<'_>,
     ranked: &Ranked,
+    required: &State,
     reserve: Option<&BTreeMap<&'static str, usize>>,
 ) -> Result<Rendered> {
     let index = fitter.index;
@@ -316,32 +345,15 @@ fn admit(
             fitter.fit(trial).is_some()
         }
     };
-    let mut state = State {
-        omitted: ranked.gaps.clone(),
-        ..State::default()
-    };
+    let mut state = required.clone();
     let mut accepted = Vec::new();
-    let mut any_valid = false;
-    for h in ranked
-        .hits
-        .iter()
-        .filter(|h| h.required)
-        .map(|h| (h.doc, h))
-        .collect::<BTreeMap<_, _>>()
-        .into_values()
-        .chain(ranked.hits.iter().filter(|h| !h.required))
-    {
+    let mut any_valid = !state.picks.is_empty();
+    for h in ranked.hits.iter().filter(|h| !h.required) {
         if state.picks.iter().any(|p| p.doc == h.doc) {
             continue;
         }
         let deps = match closure(index, h.doc, req) {
             Ok(group) => group,
-            Err(reason) if h.required => {
-                return Err(Error::required(format!(
-                    "Cannot deliver {} ({reason}).",
-                    index.docs[h.doc].id
-                )));
-            }
             Err(reason) => {
                 state.omit(h.doc, reason);
                 continue;
@@ -350,23 +362,16 @@ fn admit(
         any_valid = true;
         let mut trial = state.clone();
         let slot = trial.picks.len();
-        trial.add(h.doc, h.required, h.redirects.clone());
+        trial.add(h.doc, false, h.redirects.clone());
         for (i, redirects) in deps {
             trial.add(i, true, redirects)
         }
         if trial.picks.len() > req.max_items {
-            if h.required {
-                return Err(too_small());
-            }
             state.omit(h.doc, "item_limit");
             continue;
         }
-        let mut fits = if h.required {
-            fitter.fit(&trial).is_some()
-        } else {
-            can_admit(&trial)
-        };
-        if !fits && !h.required {
+        let mut fits = can_admit(&trial);
+        if !fits {
             for excerpt in fitter.excerpts(h, &ranked.terms) {
                 trial.picks[slot].excerpt = Some(excerpt);
                 if can_admit(&trial) {
@@ -376,12 +381,8 @@ fn admit(
             }
         }
         if fits {
-            if !h.required {
-                accepted.push((h.doc, state.picks));
-            }
+            accepted.push((h.doc, state.picks));
             state = trial;
-        } else if h.required {
-            return Err(too_small());
         } else {
             state.omit(h.doc, "budget");
         }
@@ -398,7 +399,7 @@ fn admit(
             return Ok(output);
         }
         if reserve.is_none() && !state.omitted.is_empty() {
-            return admit(fitter, ranked, Some(&state.omitted));
+            return admit(fitter, ranked, required, Some(&state.omitted));
         }
         let Some((i, previous)) = accepted.pop() else {
             return Err(too_small());

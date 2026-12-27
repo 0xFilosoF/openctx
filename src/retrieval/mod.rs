@@ -4,7 +4,7 @@
 //! because an optional hit and all of its obligations must fit together.
 
 mod rank;
-pub(crate) use rank::{Hit, Ranked, Strategy, micros, rank};
+pub(crate) use rank::{Hit, Purpose, Ranked, Strategy, micros, rank};
 use {
     crate::{domain::*, index::Index, okf::Concept},
     std::collections::{BTreeMap, BTreeSet},
@@ -107,4 +107,57 @@ pub(crate) fn closure(index: &Index, root: usize, req: &Resolved) -> PolicyResul
     visit.add(root, Vec::new())?;
     visit.all.remove(&root);
     Ok(visit.all)
+}
+
+/// Resolved roots in qualified-ID order. Required dependencies are checked before discovery.
+pub(crate) type Groups = BTreeMap<usize, RequiredGroup>;
+
+#[derive(Default)]
+pub(crate) struct RequiredGroup {
+    pub redirects: Vec<String>,
+    pub dependencies: Dependencies,
+}
+
+fn required_groups(index: &Index, req: &Resolved, excluded: &[Option<&str>]) -> Result<Groups> {
+    let mut groups = Groups::new();
+    for id in &req.required {
+        let &i = index
+            .ids
+            .get(id)
+            .ok_or_else(|| Error::required(format!("Required ID {id} is missing.")))?;
+        let (target, chain) = redirect(index, i)
+            .map_err(|why| Error::required(format!("Cannot resolve {id} ({why}).")))?;
+        if let Some(reason) = excluded[target] {
+            return Err(Error::required(format!(
+                "Required concept is excluded ({reason})."
+            )));
+        }
+        let group = groups.entry(target).or_default();
+        for old in chain {
+            if !group.redirects.contains(&old) {
+                group.redirects.push(old);
+            }
+        }
+    }
+    for (&i, group) in &mut groups {
+        group.dependencies = closure(index, i, req).map_err(|why| {
+            Error::required(format!("Cannot deliver {} ({why}).", index.docs[i].id))
+        })?;
+    }
+    Ok(groups)
+}
+
+/// Fix the eligible set before computing any ranking statistic or taking a top-k.
+fn exclusions(index: &Index, req: &Resolved, audit: bool) -> Vec<Option<&'static str>> {
+    index
+        .docs
+        .iter()
+        .map(|doc| {
+            if audit && req.includes(&doc.alias) {
+                None
+            } else {
+                exclusion(doc, req)
+            }
+        })
+        .collect()
 }

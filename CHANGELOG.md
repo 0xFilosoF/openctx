@@ -8,6 +8,7 @@
 - A read-only local `openctx mcp` server offers pack, search, get and impact over stdio.
 - `add`, `remove` and `status` manage project-local settings and both Skills for Codex, Claude Code, OpenCode and pi. Use `--dry-run` to inspect writes. Codex and Claude Code can run the pre-edit fallback.
 - A contributor trial runner measures evidence delivery across five arms and accepts a private, independently scored session driver.
+- Evaluation distinguishes ID coverage, full text and unobserved application.
 
 ### Changed
 

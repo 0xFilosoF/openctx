@@ -210,3 +210,28 @@ fn gate_uses_held_out_labels_after_selection() {
         json!([])
     );
 }
+
+#[test]
+fn evaluation_distinguishes_an_excerpt_from_delivery_and_application() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(
+        cwd,
+        "topic",
+        "",
+        &format!("Unique topic.\n\n{}", "Extra paragraph. ".repeat(200)),
+    );
+    let case = json!({"schema":"eval-case.v1","id":"partial","as_of":CLOCK,
+        "request":{"schema":"request.v1","task":"unique","max_bytes":1200,"format":"json"},
+        "must_include":["local:topic"],"relevant":["local:topic"],"forbidden":[],"outcome":"partial"});
+    write(cwd, "cases.jsonl", &case.to_string());
+    let report = ok(cwd, &["eval", "--cases", "cases.jsonl"]);
+    let metrics = &report["metrics"]["full"];
+    assert_eq!(metrics["mandatory_coverage"]["value"], 1.);
+    assert_eq!(metrics["mandatory_full_coverage"]["value"], 0.);
+    assert_eq!(metrics["mandatory_application"]["denominator"], 0);
+    let result = &report["cases"][0]["results"]["full"];
+    assert_eq!(result["delivered"], json!(["local:topic"]));
+    assert_eq!(result["delivered_full"], json!([]));
+    assert_eq!(result["applied"], Value::Null);
+}

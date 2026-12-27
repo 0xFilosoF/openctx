@@ -113,7 +113,7 @@ impl Workspace {
         if !partial {
             self.complete()?;
         }
-        let ranked = retrieval::rank(&self.index, req, Strategy::Full, false)?;
+        let ranked = retrieval::rank(&self.index, req, Strategy::Full, retrieval::Purpose::Packet)?;
         let rendered = packet::pack(&self.index, req, &ranked)?;
         if require_match && rendered.ids.is_empty() {
             return Err(Error::no_match());
@@ -155,7 +155,12 @@ impl Workspace {
         require_match: bool,
     ) -> Result<Value> {
         let index = &self.index;
-        let ranked = retrieval::rank(index, req, Strategy::Full, audit)?;
+        let ranked = retrieval::rank(
+            index,
+            req,
+            Strategy::Full,
+            retrieval::Purpose::Search { audit },
+        )?;
         let mut matches = Vec::new();
         for hit in ranked.hits.iter().take(limit) {
             let d = &index.docs[hit.doc];

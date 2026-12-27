@@ -27,13 +27,27 @@ The fixed instant is 2026-12-01T00:00:00Z. The ranking revision is lexical-v2. T
 | MRR@10 | 1.000 | 0.667 |
 | Task-text Hit@3 | 8/8 | 7/8 |
 | Path-only Hit@3 | 3/3 | 0/3 |
-| Mandatory coverage | 12/12 | 7/12 |
+| Mandatory ID coverage | 12/12 | 7/12 |
+| Mandatory full text | 12/12 | 7/12 |
+| Applied by an agent | 0/0 | 0/0 |
 | Forbidden exposures | 0/24 | 0/24 |
 | Correct empty responses | 10/10 | 10/10 |
 | Within budget | 22/22 | 22/22 |
 | Byte identical | 22/22 | 22/22 |
 
 For comparison the gate applies thresholds to the full strategy and blocks any per-case increase in missing mandatory or exposed forbidden IDs. Review other regressions by slice. Standalone strategy mode gates that strategy. A full gate needs at least ten positive and ten negative cases, nonempty denominators, Hit@3 of 85%, MRR@10 of 0.70, negative precision of 90%, complete mandatory coverage, budget integrity and repeatability, and zero forbidden exposures. Expected errors must match. See [the decision](adr/0001-selection.md) for rollback.
+
+### Compatibility
+
+`mandatory_coverage` counts cases with all labeled IDs present. `mandatory_full_coverage` requires the entire text of each such rule. Compare `delivered` and `delivered_full` for individual cases. The CLI has no observation of application, so `applied` is null and `mandatory_application` has denominator zero. Use independent judgement in [trials](trials.md). The frozen gate still uses the original ID metric.
+
+Build the tagged 0.1.2 binary and a pre-refactor binary with path policies in separate checkouts. Save the executables and run the [differential check](../scripts/differential.py) with matching features.
+
+```sh
+python3 scripts/differential.py --legacy "$V012" --policies "$BEFORE_REFACTOR"
+```
+
+All 151 comparisons matched exactly, including return codes, stderr, citations and trailing newlines. The 145 legacy comparisons include 50 development cases, 24 held-out cases, one golden packet, ten searches and 60 mixed Markdown/JSON packets with punctuation, non-Latin text and tight limits. Six policy comparisons include trust, missing ID, snapshot and budget errors.
 
 ## Linux benchmark
 
