@@ -46,11 +46,13 @@ struct Section {
 impl Mapping {
     fn valid(&self) -> bool {
         let safe_path = relative(&self.path)
-            && self.path.len() <= 512
+            && self.path.chars().count() <= 255
+            && self.title.chars().count() <= 255
+            && self.path == self.path.to_lowercase()
             && self
                 .path
                 .chars()
-                .all(|c| c.is_alphanumeric() || "/-_".contains(c));
+                .all(|c| c.is_alphanumeric() || "/-".contains(c));
         let mut sections = BTreeSet::new();
         identifier(&self.id)
             && locale(&self.locale)
@@ -230,6 +232,7 @@ fn excerpt(doc: &Concept, grant: &Grant) -> Selection<Excerpt> {
         .body
         .text
         .split('\n')
+        .map(|s| s.strip_suffix('\r').unwrap_or(s))
         .skip(grant.lines[0] - first)
         .take(grant.lines[1] - grant.lines[0] + 1)
         .collect::<Vec<_>>()

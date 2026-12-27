@@ -60,6 +60,28 @@ fn draft() -> Value {
 
 pub(super) fn assets() -> Vec<(&'static str, Value)> {
     vec![
+        ("wiki-live", live()),
+        ("wiki-update", update()),
+        (
+            "wiki-baseline",
+            schema(
+                "wiki-baseline",
+                "remote_id revision published",
+                json!({
+            "remote_id":string(),"revision":string(),"published":copy()}),
+                true,
+            ),
+        ),
+        (
+            "wiki-render",
+            schema(
+                "wiki-render",
+                "remote_id revision path locale html",
+                json!({
+            "remote_id":string(),"revision":string(),"path":string(),"locale":string(),"html":string()}),
+                true,
+            ),
+        ),
         ("wiki-plan", plan()),
         ("wiki-draft", draft()),
         (
@@ -73,4 +95,66 @@ pub(super) fn assets() -> Vec<(&'static str, Value)> {
             ),
         ),
     ]
+}
+
+fn copy() -> Value {
+    let source = object(
+        "id sha256 lines facts",
+        json!({"id":id(),"sha256":pattern(HASH),"lines":lines(),"facts":array(string())}),
+        true,
+    );
+    let mark = object(
+        "id owner sha256 sources",
+        json!({"id":pattern(ALIAS),"owner":owner(),"sha256":pattern(HASH),"sources":array(source)}),
+        true,
+    );
+    object(
+        "page path title audience owner input_digest markdown sha256 sections",
+        json!({
+            "page":key(),"path":string(),"title":string(),"audience":string(),"owner":string(),
+            "input_digest":pattern(HASH),"markdown":string(),"sha256":pattern(HASH),"sections":array(mark)
+        }),
+        true,
+    )
+}
+
+fn update() -> Value {
+    let change = object(
+        "section action",
+        json!({"section":pattern(ALIAS),"action":choices("create replace unchanged preserve conflict")}),
+        true,
+    );
+    let conflict = object(
+        "section reason current draft",
+        json!({"section":pattern(ALIAS),"reason":string(),"current":string(),"draft":string()}),
+        true,
+    );
+    let presentation = object(
+        "text links",
+        json!({"text":string(),"links":array(string())}),
+        true,
+    );
+    schema(
+        "wiki-update",
+        "page owner expected_revision remote_id operation changes conflicts reasons alert_owner candidate presentation",
+        json!({"page":key(),"owner":nullable(string()),"expected_revision":nullable(string()),"remote_id":nullable(string()),
+            "operation":choices("create patch skip review restrict"),"changes":array(change),"conflicts":array(conflict),
+            "reasons":array(string()),"alert_owner":bool_schema(),"next_action":string(),"candidate":nullable(copy()),
+            "presentation":nullable(presentation),"draft_digest":pattern(HASH)}),
+        false,
+    )
+}
+
+fn live() -> Value {
+    let mut live = schema(
+        "wiki-live",
+        "state path locale",
+        json!({"state":choices("present absent deleted"),
+        "path":string(),"locale":string(),"remote_id":string(),"revision":string(),"title":string(),
+        "markdown":string(),"sha256":pattern(HASH)}),
+        true,
+    );
+    live["if"] = json!({"properties":{"state":{"const":"present"}}});
+    live["then"] = json!({"required":labels("remote_id revision title markdown sha256")});
+    live
 }

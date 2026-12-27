@@ -26,3 +26,5 @@ scripts/check-proposal.sh
 "$binary" -C fixtures/wiki wiki draft --page delivery-retries --locale en --permissions permissions.toml --as-of 2026-12-01T00:00:00Z --format json > target/reports/wiki-draft.json
 "$binary" -C fixtures/wiki wiki validate --draft "$PWD/target/reports/wiki-draft.json" --permissions permissions.toml --as-of 2026-12-01T00:00:00Z --format json > target/reports/wiki-validation.json
 cargo run --locked --example validate -- target/reports/wiki-plan.json target/reports/wiki-draft.json target/reports/wiki-validation.json
+python3 scripts/test_wiki.py
+cargo run --locked --example validate -- target/reports/wiki-absent.json target/reports/wiki-update.json target/reports/wiki-live.json target/reports/wiki-render.json target/reports/wiki-baseline.json

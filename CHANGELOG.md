@@ -12,6 +12,7 @@
 - `propose` prepares a read-only handoff for cited decisions, alternatives and reviewer overrides.
 - `drift` compares the PR and each reviewed code anchor, with an opt-in gate for protected rules.
 - `wiki plan`, `wiki draft` and `wiki validate` prepare audience-specific briefs and check cited reader copy.
+- `wiki reconcile` proposes three-way Markdown patches, preserves editor sections and blocks ambiguous or withdrawn content.
 
 ### Changed
 

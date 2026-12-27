@@ -231,3 +231,181 @@ fn every_line_and_required_fact_needs_a_current_section_citation() {
     assert_eq!(stale["pages"][0]["blockers"][0]["reason"], "changed_source");
     validate(root, &good, 5);
 }
+
+fn empty() -> Value {
+    json!({"schema":"wiki-live.v1","path":"operations/retry-delivery","locale":"en","state":"absent"})
+}
+
+fn live(markdown: &str, revision: &str) -> Value {
+    json!({"schema":"wiki-live.v1","state":"present","path":"operations/retry-delivery","locale":"en",
+        "remote_id":"synthetic","title":"Retry a delivery","revision":revision,"markdown":markdown,"sha256":hash(markdown)})
+}
+
+fn reconcile(root: &Path, base: Option<&Value>, current: &Value, create: bool) -> Value {
+    let mut args = vec!["--draft", "draft.json", "--current", "live.json"];
+    write(root, "live.json", &current.to_string());
+    if let Some(base) = base {
+        write(root, "base.json", &base.to_string());
+        args.extend(["--base", "base.json"]);
+    }
+    if create {
+        args.push("--create");
+    }
+    invoke(root, "reconcile", &args, 0)
+}
+
+fn baseline(root: &Path) -> Value {
+    draft(root);
+    let initial = reconcile(root, None, &empty(), true);
+    assert_eq!(initial["operation"], "create");
+    let markdown = initial["candidate"]["markdown"].as_str().unwrap();
+    assert!(!markdown.contains("local:"));
+    assert!(!markdown.contains("score_micros"));
+    assert_eq!(
+        initial["presentation"]["links"],
+        json!(["#which-id-to-use"])
+    );
+    json!({"schema":"wiki-baseline.v1","remote_id":"synthetic","revision":"r1","published":initial["candidate"]})
+}
+
+fn change_rule(root: &Path) {
+    let revised = RETRY.replace("evt-42", "evt-76");
+    write(root, "knowledge/rules/retry.md", &revised);
+    write(
+        root,
+        "permissions.toml",
+        &PERMS.replace(&hash(RETRY), &hash(&revised)),
+    );
+    draft(root);
+}
+
+#[test]
+fn three_way_reconciliation_keeps_current_editor_bytes_and_surrounding_copy() {
+    let dir = wiki();
+    let root = dir.path();
+    let base = baseline(root);
+    let md = base["published"]["markdown"].as_str().unwrap();
+    let edit = format!(
+        "Local introduction.\n\n{}\nAdditional notes.\n",
+        md.replace(
+            "## Team notes",
+            "## Team notes\n\nA note with  two spaces.  \nNext line."
+        )
+    );
+    let now = live(&edit, "r2");
+    let review = |current: &Value| reconcile(root, Some(&base), current, false);
+    assert_eq!(review(&now)["operation"], "skip");
+    change_rule(root);
+    let update = review(&now);
+    assert_eq!(update["operation"], "patch");
+    assert_eq!(update["changes"][2]["action"], "preserve");
+    assert_eq!(update["expected_revision"], "r2");
+    let expected = edit.replace("evt-42", "evt-76");
+    assert_eq!(update["candidate"]["markdown"], expected);
+    assert_eq!(update, review(&now));
+    let after = live(&expected, "r3");
+    assert_eq!(review(&after)["operation"], "skip");
+    let mut next = base.clone();
+    next["published"] = update["candidate"].clone();
+    next["revision"] = json!("r3");
+    assert_eq!(
+        reconcile(root, Some(&next), &after, false)["operation"],
+        "skip"
+    );
+}
+
+#[test]
+fn human_generated_edits_conflict_and_revocation_withholds_both_alternatives() {
+    let dir = wiki();
+    let root = dir.path();
+    let base = baseline(root);
+    let md = base["published"]["markdown"].as_str().unwrap();
+    let now = live(&md.replace("evt-42", "editor-only"), "r2");
+    let report = || reconcile(root, Some(&base), &now, false);
+    let manual = report();
+    assert_eq!(manual["operation"], "review");
+    assert_eq!(manual["reasons"], json!(["edited_generated_section"]));
+    assert_eq!(manual["candidate"], Value::Null);
+    change_rule(root);
+    let both = report();
+    assert_eq!(both["reasons"], json!(["both_changed"]));
+    assert!(
+        both["conflicts"][0]["current"]
+            .as_str()
+            .unwrap()
+            .contains("editor-only")
+    );
+    assert!(
+        both["conflicts"][0]["draft"]
+            .as_str()
+            .unwrap()
+            .contains("evt-76")
+    );
+    write(root, "permissions.toml", "grants=[]\n");
+    let withdrawn = report();
+    assert_eq!(withdrawn["operation"], "restrict");
+    assert_eq!(withdrawn["alert_owner"], true);
+    assert_eq!(withdrawn["conflicts"], json!([]));
+    assert_eq!(withdrawn["owner"], "delivery-team");
+    assert!(!withdrawn.to_string().contains("editor-only"));
+    assert!(!withdrawn.to_string().contains("evt-"));
+}
+
+#[test]
+fn require_unoccupied_destination_identity_and_round_trip_markers() {
+    let dir = wiki();
+    let root = dir.path();
+    let base = baseline(root);
+    let md = base["published"]["markdown"].as_str().unwrap();
+    let now = live(md, "r1");
+    assert_eq!(
+        reconcile(root, None, &empty(), false)["reasons"][0],
+        "explicit_create_required"
+    );
+    assert_eq!(
+        reconcile(root, None, &now, true)["reasons"][0],
+        "destination_occupied"
+    );
+    assert_eq!(
+        reconcile(root, None, &now, false)["reasons"][0],
+        "adopt_page"
+    );
+    let review = |current: &Value| reconcile(root, Some(&base), current, false);
+    assert_eq!(review(&empty())["reasons"][0], "restore_page");
+    let mut deleted = empty();
+    deleted["state"] = json!("deleted");
+    assert_eq!(review(&deleted)["reasons"][0], "restore_page");
+    for (field, val, reason) in [
+        ("path", "moved", "relocate_page"),
+        ("locale", "fr", "relocate_page"),
+        ("remote_id", "other", "adopt_page"),
+        ("title", "New", "review_title"),
+        ("sha256", "bad", "invalid_live_record"),
+    ] {
+        let mut bad = now.clone();
+        bad[field] = json!(val);
+        assert_eq!(review(&bad)["reasons"][0], reason);
+    }
+    for text in [
+        md.replace("<!-- openctx:end decision -->", ""),
+        md.replace("openctx:end decision", "openctx:end exception"),
+        format!("{md}<!-- openctx:start extra -->\n"),
+        format!("\x60\x60\x60\n{md}\x60\x60\x60\n"),
+    ] {
+        let blocked = review(&live(&text, "r2"));
+        assert_eq!(blocked["reasons"][0], "ambiguous_markers");
+        assert_eq!(blocked["candidate"], Value::Null);
+    }
+    let mut bad = base.clone();
+    bad["published"]["sections"][0]["sha256"] = json!("0".repeat(64));
+    assert_eq!(
+        reconcile(root, Some(&bad), &now, false)["reasons"][0],
+        "invalid_baseline"
+    );
+    write(
+        root,
+        "docs/wiki.toml",
+        &SPEC.replace("Team notes", "Other notes"),
+    );
+    assert_eq!(review(&now)["reasons"][0], "refresh_draft");
+}

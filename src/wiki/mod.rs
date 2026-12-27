@@ -2,6 +2,7 @@
 
 pub(crate) mod draft;
 pub(crate) mod plan;
+pub(crate) mod reconcile;
 
 use {
     crate::domain::*,

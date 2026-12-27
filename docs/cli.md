@@ -770,9 +770,10 @@ Prepare editable documentation without contacting the wiki
 Usage: openctx wiki [OPTIONS] <COMMAND>
 
 Commands:
-  plan      Build a sorted brief. Check blockers before sharing any page
-  draft     Quote the approved ranges and produce a cited wiki-draft.v1
-  validate  Check the writer's sections, citations, facts and current publishing eligibility
+  plan       Build a sorted brief. Check blockers before sharing any page
+  draft      Quote the approved ranges and produce a cited wiki-draft.v1
+  validate   Check the writer's sections, citations, facts and current publishing eligibility
+  reconcile  Compare the last verified baseline, current page and new draft. Emit a proposal only
 
 Options:
   -C <DIR>
@@ -947,6 +948,64 @@ Options:
 
       --stats
           Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx wiki reconcile`
+
+```text
+Compare the last verified baseline, current page and new draft. Emit a proposal only
+
+Usage: openctx wiki reconcile [OPTIONS] --current <FILE> --draft <FILE>
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --spec <FILE>
+          Editorial mapping outside the OKF roots
+
+          [default: docs/wiki.toml]
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --permissions <FILE>
+          Host-approved audience grants. Omitting the file grants no access
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --expect-snapshot <SHA256>
+
+
+      --base <FILE>
+
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --current <FILE>
+
+
+      --draft <FILE>
+
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --create
+          Allow a new page only at an explicitly unoccupied destination
 
       --no-color
           Disable terminal colors

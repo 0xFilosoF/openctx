@@ -15,7 +15,7 @@ fn validators() -> BTreeMap<String, jsonschema::Validator> {
             validator,
         );
     }
-    assert_eq!(schemas.len(), 25);
+    assert_eq!(schemas.len(), 29);
     schemas
 }
 

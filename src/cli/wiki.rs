@@ -8,7 +8,7 @@ use {
         wiki::{
             Key,
             draft::{self, Draft},
-            plan,
+            plan, reconcile,
         },
     },
     clap::{Args, Subcommand},
@@ -55,6 +55,20 @@ pub(super) enum Action {
         #[arg(long, value_name = "FILE")]
         draft: PathBuf,
     },
+    /// Compare the last verified baseline, current page and new draft. Emit a proposal only.
+    Reconcile {
+        #[command(flatten)]
+        inputs: Inputs,
+        #[arg(long, value_name = "FILE")]
+        base: Option<PathBuf>,
+        #[arg(long, value_name = "FILE")]
+        current: PathBuf,
+        #[arg(long, value_name = "FILE")]
+        draft: PathBuf,
+        /// Allow a new page only at an explicitly unoccupied destination.
+        #[arg(long)]
+        create: bool,
+    },
 }
 
 fn outside(cwd: &Path, project: &Project, path: &Path) -> Result<()> {
@@ -81,11 +95,33 @@ pub(super) fn run(
     let inputs = match &action {
         Action::Plan { inputs, .. }
         | Action::Draft { inputs, .. }
-        | Action::Validate { inputs, .. } => inputs,
+        | Action::Validate { inputs, .. }
+        | Action::Reconcile { inputs, .. } => inputs,
     };
     outside(cwd, &project, &inputs.spec)?;
     if let Some(path) = &inputs.permissions {
         outside(cwd, &project, path)?;
+    }
+    let files: Vec<&PathBuf> = match &action {
+        Action::Validate { draft, .. } => vec![draft],
+        Action::Reconcile {
+            base,
+            current,
+            draft,
+            ..
+        } => base.iter().chain([current, draft]).collect(),
+        _ => vec![],
+    };
+    if files
+        .iter()
+        .filter(|p| p.as_path() == Path::new("-"))
+        .count()
+        > 1
+    {
+        return Err(Error::usage("Only one handoff may consume stdin."));
+    }
+    for file in files.iter().filter(|p| p.as_path() != Path::new("-")) {
+        outside(cwd, &project, file)?;
     }
     let spec = read(cwd, inputs.spec.clone(), MAX_BYTES)?;
     let permissions = inputs
@@ -113,6 +149,18 @@ pub(super) fn run(
                 .as_ref(),
         ),
         Action::Draft { page, locale, .. } => draft::quote(&brief, Key { id: page, locale }),
+        Action::Reconcile {
+            base,
+            current,
+            draft,
+            create,
+            ..
+        } => {
+            let base = base.map(|p| read(cwd, p, 4 * MAX_BYTES)).transpose()?;
+            let current = read(cwd, current, 4 * MAX_BYTES)?;
+            let draft = Draft::parse(&read(cwd, draft, MAX_BYTES)?)?;
+            reconcile::reconcile(&brief, draft, base.as_deref(), &current, create)
+        }
         Action::Validate { draft, .. } => {
             Draft::parse(&read(cwd, draft, MAX_BYTES)?)?.validate(&brief)
         }
