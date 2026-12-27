@@ -178,18 +178,19 @@ pub(crate) fn rank(
     if full {
         exact_matches(index, req, &normalized, &excluded, &mut docs, &mut gaps);
     }
-    let mut route = req.retrieval.map(Route::lexical);
-    let lookup = req.task.trim().is_empty()
-        || qualified(req.task.trim())
-        || index.exact.contains_key(&normalized)
-        || docs
-            .iter()
-            .any(|h| excluded[h.doc].is_none() && !h.patterns.is_empty());
-    let semantic = req.retrieval == Some(Retrieval::Semantic) && !lookup;
-    if semantic {
-        terms.clear();
-        route = Some(Route::semantic(Retrieval::Semantic));
-    } else {
+    let mode = req.retrieval.filter(|mode| {
+        *mode != Retrieval::Lexical
+            && !req.task.trim().is_empty()
+            && !qualified(req.task.trim())
+            && !index
+                .exact
+                .get(&normalized)
+                .is_some_and(|ids| ids.iter().any(|&i| excluded[i] == Some("deprecated")))
+            && !docs
+                .iter()
+                .any(|h| excluded[h.doc].is_none() && (h.exact || !h.patterns.is_empty()))
+    });
+    if mode != Some(Retrieval::Semantic) {
         index.bm25(&mut terms, &excluded, |i, word, score| {
             docs[i].lexical += score;
             docs[i].terms.push(word.to_owned());
@@ -207,15 +208,27 @@ pub(crate) fn rank(
             _ => {}
         }
     }
+    // Decide once, before graph expansion and packet admission. A weak independent
+    // BM25 match counts even when it happens to be a mandatory root.
+    let attempt = mode.filter(|m| {
+        *m == Retrieval::Semantic || !docs.iter().any(|h| excluded[h.doc].is_none() && h.direct())
+    });
     let mut ranked = Ranked {
         hits: docs,
         gaps,
         terms,
         groups,
-        route,
+        route: req.retrieval.map(Route::lexical),
     };
-    if semantic {
-        discover(index, req, &excluded, provider, &mut ranked)?;
+    if let Some(mode) = attempt {
+        ranked.route = Some(Route::semantic(mode));
+        match discover(index, req, &excluded, provider, &mut ranked) {
+            Ok(()) => ranked.terms.clear(),
+            Err(e) if mode == Retrieval::Fallback && e.code == "SEMANTIC_UNAVAILABLE" => {
+                ranked.route = Some(Route::degraded(&e));
+            }
+            Err(e) => return Err(e),
+        }
     }
     let docs = &mut ranked.hits;
     if req.expand && full && purpose == Purpose::Packet {

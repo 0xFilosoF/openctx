@@ -68,16 +68,19 @@ def export(repo, task, arm, root):
     require(not paths, "Input missing at this revision")
 
 
-def private_session(driver, root, client, arm, task, controls, binary):
+def private_session(driver, root, client, arm, task, controls, binary, env=None):
     # This envelope is for the trusted host only. The agent gets the mounted tree and task.
     request = {key: task[key] for key in ["id", "task", "paths", "as_of", "code_ref"]}
     request.update(schema="trial-session.v1", client=client, arm=arm,
                    controls=controls, binary=str(binary) if arm >= "D" else None)
-    result = subprocess.run([driver], cwd=root, input=json.dumps(request), text=True,
+    if arm == "F":
+        request.update(schema="trial-session.v2", retrieval="fallback")
+    result = subprocess.run([driver], cwd=root, input=json.dumps(request), text=True, env=env,
                             capture_output=True, timeout=controls["timeout_seconds"])
     require(result.returncode == 0, "Driver failed. Discard incomplete batch.")
     obs = json.loads(result.stdout)
-    require(obs["schema"] == "trial-observation.v1", "Unknown driver protocol")
+    version = "v2" if arm == "F" else "v1"
+    require(obs["schema"] == f"trial-observation.{version}", "Unknown driver protocol")
     require(obs["failure"] is None or obs["failure"] in OUTCOMES, "Unknown failure")
     for key in ("before_action", "accepted", "first_pass"):
         require(isinstance(obs[key], bool) or (key == "before_action" and obs[key] is None),
@@ -94,9 +97,31 @@ def private_session(driver, root, client, arm, task, controls, binary):
     return obs
 
 
-def session(task, arm, client, repeat, binary, driver, controls, repo):
+def fallback_details(profile, obs):
+    """Check that the driver used the requested provider before accepting a new arm."""
+    route = obs["retrieval"]
+    if route is not None:
+        require(route["mode"] == "fallback" and route["route"] in ("lexical", "semantic"),
+                "Unexpected fallback route")
+        keys = {"mode", "route"}
+        if route["route"] == "semantic":
+            keys.update(("provider_fingerprint", "threshold_revision"))
+            require(route["provider_fingerprint"] == profile["provider_fingerprint"]
+                    and route["threshold_revision"] == profile["profile"]["threshold_revision"],
+                    "Changed retrieval provider")
+        require(set(route) == keys, "Unexpected or degraded fallback result")
+        require(obs["snapshot_id"] == profile["snapshot_id"], "Changed knowledge snapshot")
+    else:
+        require(not obs["ids"] and obs["snapshot_id"] is None, "Missing fallback route")
+    return dict(provider_fingerprint=profile["provider_fingerprint"],
+                threshold_revision=profile["profile"]["threshold_revision"],
+                index_bytes=profile["bytes"], retrieval=route)
+
+
+def session(task, arm, client, repeat, binary, driver, controls, repo, model=None):
     steps = [layer for layer, first in LAYERS.items() if arm >= first]
-    with tempfile.TemporaryDirectory(prefix="openctx-trial-") as tmp:
+    env, profile = None, None
+    with tempfile.TemporaryDirectory(prefix="openctx-trial-") as tmp, tempfile.TemporaryDirectory() as cache:
         root = Path(tmp)
         if driver:
             export(repo, task, arm, root)
@@ -104,15 +129,22 @@ def session(task, arm, client, repeat, binary, driver, controls, repo):
             trial_smoke.prepare(root, task, arm)
         if arm >= "D":
             args = ["add", client["agent"]]
-            if arm == "D":
+            if arm in ("D", "F"):
                 args += ["--no-mcp", "--no-hooks"]
             subprocess.run([binary, *args], cwd=root, capture_output=True, check=True, timeout=30)
             steps.append("openctx " + " ".join(args))
+        if arm == "F":
+            env = dict(os.environ, XDG_CACHE_HOME=cache)
+            profile = json.loads(subprocess.check_output(
+                [binary, "index", "build", "--model-dir", model, "--format", "json"],
+                cwd=root, env=env, timeout=600))
+            require(profile["schema"] == "index.v1", "Unknown index report")
+            steps.append("openctx index build with pinned local profile")
         started = monotonic()
         if driver:
-            obs = private_session(driver, root, client, arm, task, controls, binary)
+            obs = private_session(driver, root, client, arm, task, controls, binary, env)
         else:
-            obs = trial_smoke.smoke(binary, root, task, arm)
+            obs = trial_smoke.smoke(binary, root, task, arm, env)
         elapsed = round((monotonic() - started) * 1000, 3)
 
     def ids(values):
@@ -125,13 +157,16 @@ def session(task, arm, client, repeat, binary, driver, controls, repo):
     mandatory, forbidden, relevant = map(ids, [task["mandatory"], task["forbidden"], task["relevant"]])
     applied = None if obs["applied"] is None else len(mandatory & ids(obs["applied"]))
     fields = (*MEASURE, "before_action", "first_pass", "accepted", "failure", "outcome", "snapshot_id")
-    return dict(task=task["id"], kind=task["kind"], as_of=task["as_of"], code_ref=task["code_ref"],
+    row = dict(task=task["id"], kind=task["kind"], as_of=task["as_of"], code_ref=task["code_ref"],
                 client=client["name"], arm=arm, repeat=repeat, setup=steps, elapsed_ms=elapsed,
                 mandatory=len(mandatory), seen=len(mandatory & seen), full=len(mandatory & full),
                 applied=applied, missing=sorted(mandatory - full), exposed=sorted(forbidden & seen),
                 relevant=bool(seen & relevant) if relevant else None,
                 false_positive=bool(seen) if task["kind"] == "empty" else None,
                 **{k: obs[k] for k in fields})
+    if profile:
+        row["fallback"] = fallback_details(profile, obs)
+    return row
 
 
 def summarize(rows):
@@ -164,6 +199,7 @@ def compare(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/openctx")
+    parser.add_argument("--fallback-model", type=Path, help="Local E5 assets for extra CLI arm F")
     parser.add_argument("--seed", type=int, default=321)
     parser.add_argument("--repeat", type=int, default=1, help="number of tasks to run twice")
     parser.add_argument("--manifest", type=Path)
@@ -171,6 +207,8 @@ def main():
     args = parser.parse_args()
     require(bool(args.manifest) == bool(args.driver), "Supply both private inputs or neither")
     binary = args.binary.resolve(strict=True)
+    model = args.fallback_model.resolve(strict=True) if args.fallback_model else None
+    arms = "ABCDEF" if model else "ABCDE"
     controls, repo, driver = {}, None, None
     if args.manifest:
         driver = args.driver.resolve(strict=True)
@@ -196,12 +234,12 @@ def main():
     rows = []
     for task, repeat in order:
         for client in clients:
-            for arm in rng.sample("ABCDE", 5):
-                rows.append(session(task, arm, client, repeat, binary, driver, controls, repo))
+            for arm in rng.sample(arms, len(arms)):
+                rows.append(session(task, arm, client, repeat, binary, driver, controls, repo, model))
     by_client = {c["name"]: {a: summarize([r for r in rows if r["arm"] == a and r["client"] == c["name"]])
-                              for a in "ABCDE"} for c in clients}
+                              for a in arms} for c in clients}
     alerts = compare(rows)
-    print(json.dumps(dict(schema="trials.v1", mode="private" if driver else "smoke",
+    print(json.dumps(dict(schema="trials.v2" if model else "trials.v1", mode="private" if driver else "smoke",
                           seed=args.seed, manifest_sha256=digest(source),
                           binary_sha256=digest(binary.read_bytes()), task_count=len(tasks),
                           clients=by_client, sessions=rows, investigate=alerts),

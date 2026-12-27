@@ -17,7 +17,7 @@ from time import perf_counter
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "fixtures/semantic"
 AT = "2026-12-01T00:00:00Z"
-MODES = ("default", "semantic")
+MODES = ("default", "semantic", "fallback")
 FORBIDDEN = {"local:draft", "local:stale", "private:private"}
 
 
@@ -136,10 +136,20 @@ def experiment(release, model, scratch):
     require(written[1] == written[2] == written[3], "Unstable search")
     modes = {mode: measure(release / "examples/semantic_batch", source, cases, mode, env,
                            written, profile) for mode in MODES}
+    # Exclude exact paths, lookups and required-only controls from weak lexical misses.
+    suppressed = [c["id"] for c in cases if c.get("query") and c.get("expected") and not c.get("paths")
+                  and modes["semantic"]["cases"][c["id"]]["route"] == "semantic"
+                  and modes["fallback"]["cases"][c["id"]]["route"] == "lexical"
+                  and c["expected"] in modes["semantic"]["cases"][c["id"]]["full"]
+                  and c["expected"] not in modes["fallback"]["cases"][c["id"]]["full"]]
     peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     (source / "knowledge/retry.md").unlink()
     stale = run(*lookup, expected=2)
     require(stale["details"]["reason"] == "index_stale", "Deleted document reused")
+    degraded = run(*[arg if arg != "semantic" else "fallback" for arg in lookup])
+    require(degraded["retrieval"]["degraded_reason"] == "index_stale", "Stale cache reused")
+    require(degraded["matches"] == [], "Removed source appeared")
+    written.append(degraded)
     files = []
     for i, report in enumerate(written + [stale]):
         file = scratch / f"report-{i}.json"
@@ -147,7 +157,7 @@ def experiment(release, model, scratch):
         files.append(file)
     subprocess.run([release / "examples/validate", *files], cwd=ROOT, timeout=60, check=True)
     return dict(profile=profile, build_ms=build_ms, cold_search_ms=metric(cold), peak_kib=peak,
-                modes=modes, controls="synthetic", contracts=len(files))
+                modes=modes, controls="synthetic", contracts=len(files), suppressed=suppressed)
 
 
 def main():

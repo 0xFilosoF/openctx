@@ -18,7 +18,7 @@ fn validators() -> BTreeMap<String, jsonschema::Validator> {
             validator,
         );
     }
-    assert_eq!(schemas.len(), 33);
+    assert_eq!(schemas.len(), 36);
     schemas
 }
 
@@ -61,6 +61,7 @@ fn all_published_objects_are_valid() {
         vec!["get", "local:rules/retry"],
         vec!["check"],
         vec!["search", "audit", "--explain"],
+        vec!["search", "retry", "--retrieval", "fallback", "--explain"],
         vec![
             "search",
             "local:rules/retry",
@@ -163,4 +164,32 @@ fn skill_frontmatter_and_cli_stay_aligned() {
         }
     }
     cmd.debug_assert();
+}
+
+#[test]
+fn fallback_driver_envelopes_keep_five_arm_protocol_closed() {
+    let schemas = validators();
+    let mut session = json!({
+        "schema":"trial-session.v2","arm":"F","retrieval":"fallback","client":{"agent":"codex","name":"stub"},
+        "id":"review","task":"review changes","paths":["src/test.rs"],"code_ref":"a".repeat(40),
+        "as_of":"2026-12-01T00:00:00Z","binary":"/opt/openctx",
+        "controls":{"model":"stub","safety":"local","permissions":"fixed","acceptance":"synthetic","timeout_seconds":10}
+    });
+    assert!(schemas["trial-session.v2"].is_valid(&session));
+    session["arm"] = json!("D");
+    assert!(!schemas["trial-session.v2"].is_valid(&session));
+    session["schema"] = json!("trial-session.v1");
+    assert!(!schemas["trial-session.v1"].is_valid(&session));
+    session.as_object_mut().unwrap().remove("retrieval");
+    assert!(schemas["trial-session.v1"].is_valid(&session));
+    let mut observation = json!({
+        "schema":"trial-observation.v2","ids":["local:test"],"full":["local:test"],"applied":[],
+        "accepted":true,"first_pass":true,"failure":null,"before_action":true,"calls":1,"review_minutes":2.5,
+        "cost":0.2,"input_tokens":60,"output_tokens":30,"violations":0,"corrections":0,"first_useful_ms":25.0,
+        "outcome":"ok","snapshot_id":"b".repeat(64),"retrieval":{"mode":"fallback","route":"semantic",
+        "provider_fingerprint":"c".repeat(64),"threshold_revision":"pinned"}
+    });
+    assert!(schemas["trial-observation.v2"].is_valid(&observation));
+    observation["retrieval"]["degraded_reason"] = json!("index_missing");
+    assert!(!schemas["trial-observation.v2"].is_valid(&observation));
 }

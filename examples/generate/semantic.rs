@@ -28,23 +28,29 @@ fn micros() -> Value {
 fn route() -> Value {
     let lexical = object(
         "mode route",
-        json!({"mode":choices("lexical semantic"),"route":{"const":"lexical"}}),
+        json!({"mode":choices("lexical semantic fallback"),"route":{"const":"lexical"}}),
         true,
     );
     let semantic = object(
         "mode route provider_fingerprint threshold_revision",
-        json!({"mode":choices("semantic"),"route":{"const":"semantic"},
+        json!({"mode":choices("semantic fallback"),"route":{"const":"semantic"},
             "provider_fingerprint":pattern(HASH),"threshold_revision":string()}),
         true,
     );
-    json!({"oneOf":[lexical,semantic]})
+    let degraded = object(
+        "mode route degraded_reason",
+        json!({"mode":{"const":"fallback"},"route":{"const":"lexical"},"degraded_reason":
+        choices("feature_disabled unsupported_platform cache_unavailable index_missing index_invalid index_stale assets_invalid runtime_unavailable inference_failed invalid_vector provider_unavailable")}),
+        true,
+    );
+    json!({"oneOf":[lexical,semantic,degraded]})
 }
 
 pub(super) fn upgrade(name: &str, v1: &Value) -> Option<Value> {
     let mut doc = v1.clone();
     let properties = &mut doc["properties"];
     match name {
-        "request" => properties["retrieval"] = choices("lexical semantic"),
+        "request" => properties["retrieval"] = choices("lexical semantic fallback"),
         "packet" | "search" => {
             properties["retrieval"] = route();
             let list = if name == "packet" { "items" } else { "matches" };

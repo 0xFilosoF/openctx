@@ -307,7 +307,8 @@ fn main() -> io::Result<()> {
     }
     for (name, mut doc) in assets() {
         doc["$schema"] = json!("https://json-schema.org/draft/2020-12/schema");
-        if let Some(mut v2) = semantic::upgrade(name, &doc) {
+        if let Some(mut v2) = semantic::upgrade(name, &doc).or_else(|| trials::upgrade(name, &doc))
+        {
             v2["title"] = json!(format!("openctx {name}.v2"));
             fs::write(
                 dir.join(format!("schemas/v2/{name}.v2.json")),

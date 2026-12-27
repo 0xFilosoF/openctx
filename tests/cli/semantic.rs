@@ -172,3 +172,60 @@ fn snapshot_trust_scope_and_budget_errors_come_first() {
         assert_eq!(isolated(cwd, &args, exit)["code"], code);
     }
 }
+
+#[test]
+fn fallback_degrades_only_when_needed_and_preserves_require_match() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(cwd, "base", "", "Always preserve this key.");
+    let reason = if !cfg!(feature = "semantic") {
+        "feature_disabled"
+    } else if cfg!(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    )) {
+        "index_missing"
+    } else {
+        "unsupported_platform"
+    };
+    let expected = json!({"mode":"fallback","route":"lexical","degraded_reason":reason});
+    for mut args in [
+        vec!["search", "нетсовпадений"],
+        vec!["pack", "--task", "нетсовпадений"],
+    ] {
+        args.extend(["--retrieval", "fallback"]);
+        let empty = isolated(cwd, &args, 0);
+        assert_eq!(empty["outcome"], "empty");
+        assert_eq!(empty["retrieval"], expected);
+        args.push("--require-match");
+        let failure = isolated(cwd, &args, 4);
+        assert_eq!(failure["code"], "NO_MATCH");
+        assert_eq!(failure["details"]["retrieval"], expected);
+    }
+    let mandatory = isolated(
+        cwd,
+        &[
+            "pack",
+            "--require",
+            "local:base",
+            "--task",
+            "unknown",
+            "--require-match",
+            "--retrieval",
+            "fallback",
+        ],
+        0,
+    );
+    assert_eq!(mandatory["retrieval"], expected);
+    assert_eq!(ids(&mandatory), ["local:base"]);
+    let found = isolated(
+        cwd,
+        &["pack", "--task", "preserve key", "--retrieval", "fallback"],
+        0,
+    );
+    assert_eq!(
+        found["retrieval"],
+        json!({"mode":"fallback","route":"lexical"})
+    );
+}

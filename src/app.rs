@@ -242,8 +242,12 @@ impl Workspace {
 /// Decode a request and report syntax locations without echoing private task text.
 pub(crate) fn decode(text: &str) -> Result<Request> {
     let request: Request = serde_json::from_str(text).map_err(|e| {
+        let version = match serde_json::from_str::<Value>(text) {
+            Ok(raw) if raw["schema"] == "request.v2" => "request.v2",
+            _ => "request.v1",
+        };
         Error::usage(format!(
-            "Invalid request.v1 field or JSON syntax at line {}, column {}.",
+            "Invalid {version} field or JSON syntax at line {}, column {}.",
             e.line(),
             e.column()
         ))

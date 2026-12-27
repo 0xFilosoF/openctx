@@ -359,3 +359,162 @@ fn token_budget_counts_route_citations_and_final_newline() {
     assert_eq!(rendered.size, packet::measure(req.budget, &rendered.bytes));
     assert!(rendered.bytes.contains("cosine_micros"));
 }
+
+fn fallback(index: &Index, task: &str, required: &[&str]) -> Resolved {
+    let mut req = request(index, task, required);
+    req.retrieval = Some(Retrieval::Fallback);
+    req
+}
+
+#[test]
+fn fallback_runs_once_for_optional_discovery_and_preserves_every_obligation() {
+    let (_dir, ws) = fixture();
+    let index = &ws.index;
+    let fake = Fake::new(index);
+    let mut req = fallback(index, "новый вопрос", &["local:retired"]);
+    req.budget.limit = 4300;
+    let result = deliver(index, &req, &fake).unwrap();
+    assert_eq!(fake.calls.get(), 1);
+    assert!(
+        result
+            .full_ids
+            .starts_with(&["local:alpha".into(), "local:first".into()])
+    );
+    assert!(result.ids.contains(&"local:long".into()));
+    assert_eq!(result.outcome, "partial");
+    assert!(result.bytes.len() <= 4300);
+    let packet: Value = serde_json::from_str(&result.bytes).unwrap();
+    assert_eq!(packet["items"][0]["redirects"], json!(["local:retired"]));
+    assert_eq!(packet["items"][0]["required"], true);
+    assert!(packet["items"][0].get("semantic").is_none());
+    assert_eq!(packet["retrieval"]["mode"], "fallback");
+    assert_eq!(packet["retrieval"]["route"], "semantic");
+    req.task = "unrelated".into();
+    let empty = deliver(index, &req, &fake).unwrap();
+    assert_eq!(empty.ids, ["local:alpha", "local:first"]);
+    req.required.clear();
+    assert_eq!(deliver(index, &req, &fake).unwrap().outcome, "empty");
+    assert_eq!(fake.calls.get(), 3);
+}
+
+#[test]
+fn fallback_keeps_weak_independent_matches_and_skips_inference_for_lookups() {
+    let (_dir, ws) = fixture();
+    let index = &ws.index;
+    let fake = Fake::new(index);
+    let weak = "old непохожий запрос";
+    let lexical = deliver(index, &fallback(index, weak, &[]), &fake).unwrap();
+    assert_eq!(lexical.ids, ["local:first"]);
+    assert!(!lexical.bytes.contains("provider_fingerprint"));
+    for (task, mandatory) in [
+        ("local:alpha", vec![]),
+        ("local:absent", vec![]),
+        ("alpha", vec![]),
+        ("", vec!["local:alpha"]),
+        ("ordinary", vec!["local:alpha"]),
+        ("ledger", vec!["local:first"]),
+    ] {
+        let req = fallback(index, task, &mandatory);
+        let mut baseline = request(index, task, &mandatory);
+        baseline.retrieval = None;
+        let v1 = deliver(index, &baseline, &fake).unwrap();
+        let v2 = deliver(index, &req, &fake).unwrap();
+        assert_eq!(v1.ids, v2.ids);
+    }
+    for task in ["", "unknown"] {
+        let mut req = fallback(index, "unknown", &[]);
+        req.paths.insert("src/main.rs".into());
+        req.task = task.into();
+        let packet = deliver(index, &req, &fake).unwrap();
+        assert_eq!(packet.ids, ["local:alpha", "local:first"]);
+    }
+    assert_eq!(fake.calls.get(), 0);
+    let vector = deliver(index, &request(index, weak, &[]), &fake).unwrap();
+    assert_eq!(vector.ids[0], "local:long");
+    assert_eq!(fake.calls.get(), 1);
+}
+
+#[test]
+fn fallback_ignores_filtered_hits_and_keeps_graph_expansion_out_of_search() {
+    let (dir, _ws) = fixture();
+    document(dir.path(), "draft", "status: draft\n", "filteredword");
+    document(
+        dir.path(),
+        "first",
+        "x-openctx-roles: [backend]\n",
+        "linked [next](last.md)",
+    );
+    document(
+        dir.path(),
+        "last",
+        "x-openctx-roles: [backend]\n",
+        "terminal",
+    );
+    document(dir.path(), "long", "", "perfect [edge](first.md)");
+    document(dir.path(), "alpha", "", "other");
+    let ws = Workspace::open(dir.path()).unwrap();
+    let index = &ws.index;
+    let fake = Fake::new(index);
+    let req = fallback(index, "filteredword", &[]);
+    let found = retrieval::rank(
+        index,
+        &req,
+        Strategy::Full,
+        Purpose::Search { audit: false },
+        Some(&fake),
+    )
+    .unwrap();
+    assert_eq!(found.gaps["draft"], 1);
+    assert_eq!(found.hits.len(), 2);
+    assert!(
+        found
+            .hits
+            .iter()
+            .all(|h| h.parents.is_empty() && h.support.is_some())
+    );
+    let result = deliver(index, &req, &fake).unwrap();
+    assert_eq!(result.ids, ["local:long", "local:beta", "local:first"]);
+    assert_eq!(fake.calls.get(), 2);
+    let audit = retrieval::rank(
+        index,
+        &req,
+        Strategy::Full,
+        Purpose::Search { audit: true },
+        Some(&fake),
+    )
+    .unwrap();
+    assert_eq!(index.docs[audit.hits[0].doc].id, "local:draft");
+    assert_eq!(fake.calls.get(), 2);
+}
+
+#[test]
+fn fallback_never_retries_failed_requirements_snapshots_or_packet_budgets() {
+    let (_dir, ws) = fixture();
+    let index = &ws.index;
+    let fake = Fake::new(index);
+    for id in [
+        "local:broken",
+        "local:missing",
+        "local:draft",
+        "outside:hidden",
+    ] {
+        let req = fallback(index, "new", &[id]);
+        assert_eq!(deliver(index, &req, &fake).err().unwrap().exit, 4);
+    }
+    let mut req = fallback(index, "new", &["local:alpha"]);
+    req.budget.limit = 512;
+    assert_eq!(
+        deliver(index, &req, &fake).err().unwrap().code,
+        "BUDGET_TOO_SMALL"
+    );
+    req.expect_snapshot = Some("a".repeat(64));
+    assert_eq!(deliver(index, &req, &fake).err().unwrap().exit, 6);
+    assert_eq!(fake.calls.get(), 0);
+    let mut req = fallback(index, "new", &[]);
+    req.budget.limit = 512;
+    assert_eq!(
+        deliver(index, &req, &fake).err().unwrap().code,
+        "BUDGET_TOO_SMALL"
+    );
+    assert_eq!(fake.calls.get(), 1);
+}

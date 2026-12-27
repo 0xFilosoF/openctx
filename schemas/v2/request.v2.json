@@ -122,7 +122,8 @@
     "retrieval": {
       "enum": [
         "lexical",
-        "semantic"
+        "semantic",
+        "fallback"
       ]
     },
     "role": {

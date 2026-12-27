@@ -119,7 +119,7 @@ The nearest `openctx.toml` up to and including the first Git boundary sets the w
 
 ## Optional multilingual search
 
-With the [local profile](https://github.com/0xFilosoF/openctx/blob/main/docs/semantic.md) provisioned, run `openctx index build --model-dir /absolute/path/to/local-model` and select `--retrieval semantic` for `search` or `pack`. An explicit mode opts into [v2 contracts](schemas/v2/). Omit the option for the original lexical behavior and v1 output.
+With the [local profile](https://github.com/0xFilosoF/openctx/blob/main/docs/semantic.md) provisioned, run `openctx index build --model-dir /absolute/path/to/local-model` and select `--retrieval semantic` for `search` or `pack`. Use `--retrieval fallback` to consult the model only when text has no eligible direct matches. A missing provider reports the reason and keeps the lexical result in fallback mode. An explicit mode opts into [v2 contracts](schemas/v2/). Omit the option for the original lexical behavior and v1 output.
 
 ## Local tools
 

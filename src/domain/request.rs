@@ -39,6 +39,7 @@ pub(crate) enum Format {
 pub(crate) enum Retrieval {
     Lexical,
     Semantic,
+    Fallback,
 }
 
 /// Wire fields before defaults, path normalization and Git comparison are applied.

@@ -390,7 +390,8 @@
             "mode": {
               "enum": [
                 "lexical",
-                "semantic"
+                "semantic",
+                "fallback"
               ]
             },
             "route": {
@@ -408,7 +409,8 @@
           "properties": {
             "mode": {
               "enum": [
-                "semantic"
+                "semantic",
+                "fallback"
               ]
             },
             "provider_fingerprint": {
@@ -427,6 +429,38 @@
             "route",
             "provider_fingerprint",
             "threshold_revision"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "degraded_reason": {
+              "enum": [
+                "feature_disabled",
+                "unsupported_platform",
+                "cache_unavailable",
+                "index_missing",
+                "index_invalid",
+                "index_stale",
+                "assets_invalid",
+                "runtime_unavailable",
+                "inference_failed",
+                "invalid_vector",
+                "provider_unavailable"
+              ]
+            },
+            "mode": {
+              "const": "fallback"
+            },
+            "route": {
+              "const": "lexical"
+            }
+          },
+          "required": [
+            "mode",
+            "route",
+            "degraded_reason"
           ],
           "type": "object"
         }

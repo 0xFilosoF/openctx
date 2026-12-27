@@ -493,7 +493,7 @@ Options:
       --retrieval <RETRIEVAL>
           Select a retrieval mode and use v2 output. The default keeps lexical v1 output
 
-          [possible values: lexical, semantic]
+          [possible values: lexical, semantic, fallback]
 
       --format <FORMAT>
           Emit JSON, or Markdown for pack and get
@@ -658,7 +658,7 @@ Options:
       --retrieval <RETRIEVAL>
           Select a retrieval mode and use v2 output. The default keeps lexical v1 output
 
-          [possible values: lexical, semantic]
+          [possible values: lexical, semantic, fallback]
 
       --only <ALIAS>
           Restrict selection to this bundle alias. Repeatable

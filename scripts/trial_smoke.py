@@ -72,7 +72,7 @@ def mcp(binary, root, task):
     return next(row["result"]["structuredContent"] for row in replies if row.get("id") == 2)
 
 
-def smoke(binary, root, task, arm):
+def smoke(binary, root, task, arm, env=None):
     """Stop at a scripted action boundary. Track only observations that really occurred."""
     started = monotonic()
     read, packet, called = [], {}, False
@@ -89,9 +89,11 @@ def smoke(binary, root, task, arm):
             else:
                 cmd = [binary, "pack", "--task", task["task"], "--as-of", task["as_of"],
                        "--format", "json"]
+                if arm == "F":
+                    cmd += ["--retrieval", "fallback"]
                 for path in task["paths"]:
                     cmd += ["--path", path]
-                run = subprocess.run(cmd, cwd=root, text=True, capture_output=True, timeout=20)
+                run = subprocess.run(cmd, cwd=root, text=True, env=env, capture_output=True, timeout=30)
                 packet = json.loads(run.stderr if run.returncode else run.stdout)
             if task["kind"] == "missing":
                 if packet.get("code") != "REQUIRED_UNAVAILABLE":
@@ -109,4 +111,4 @@ def smoke(binary, root, task, arm):
                 if set(task["relevant"]).intersection(ids) and packet else None,
                 failure="missing_knowledge" if task["kind"] == "missing" else None,
                 outcome=packet.get("outcome", packet.get("code", "file" if read else "skip")),
-                snapshot_id=packet.get("snapshot_id"))
+                snapshot_id=packet.get("snapshot_id"), retrieval=packet.get("retrieval"))

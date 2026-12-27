@@ -8,3 +8,6 @@ release="${CARGO_TARGET_DIR:-target}/release"
 cargo test --locked --features semantic --lib calibrate_e5 -- --ignored --nocapture >&2
 cargo build --locked --release --features semantic --bin openctx --example semantic_batch --example validate
 python3 scripts/semantic.py --release "$release" --model-dir "$OPENCTX_MODEL_DIR"
+mkdir -p target/reports
+python3 scripts/trials.py --binary "$release/openctx" --fallback-model "$OPENCTX_MODEL_DIR" > target/reports/trials-fallback.json
+"$release/examples/validate" target/reports/trials-fallback.json

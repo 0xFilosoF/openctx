@@ -1,0 +1,9 @@
+# 0013 · Make fallback an explicit, single decision
+
+Lexical retrieval remains the default. A caller requesting `fallback` on search or pack consents to one local vector query for optional evidence when eligible direct matches are absent. An eligible exact, path or BM25 signal preserves the original order, including a weak match or a signal on a required root. A mandatory flag alone is insufficient. A qualified ID, known redirect, path-only request or required-only request never needs inference. Scope and snapshot failures, blocked obligations and budget failures are terminal. Never try another route to get around them.
+
+Record the requested mode and actual route in v2. A successful vector attempt records the profile fingerprint and threshold revision, even below the threshold. On provider unavailability the CLI keeps the lexical result with a bounded degradation reason. Explicit semantic mode still reports exit 2. `--require-match` applies to the actual outcome. The six-arm comparison uses v2 trial contracts. Five-arm results and the frozen evaluator remain v1.
+
+On the [same 30 synthetic cases](../semantic.md#offline-job) fallback delivered two additional targets with no new forbidden, mandatory or empty-control regression compared to default. A deterministic test demonstrates a weak lexical match suppressing a better vector result. The measured set had zero such lost full targets. The [six-arm smoke trial](../trials.md#optional-fallback-arm) found no additional useful packet and higher cold costs. These observations support an optional mode only. Defer reciprocal rank fusion, reranking and an approximate index. Revisit fusion only with repeated measured misses and a separate comparison at equal context and latency budgets.
+
+Rollback consists of removing the mode flag or reverting the v2 request to v1 without `retrieval`. Omit the model argument from the trial runner. No knowledge changes or service shutdown are needed.

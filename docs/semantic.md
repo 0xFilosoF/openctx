@@ -25,6 +25,17 @@ openctx -C fixtures/semantic search "Quel numéro faut-il scanner sur chaque pal
 
 The first search is empty. The second returns `local:pallet`. Low similarity can return an empty result even with a valid index. Use `--require-match` for exit 4 in that case.
 
+## Fallback for an empty lexical search
+
+```sh
+openctx pack --task "How should I resend an event?" --retrieval fallback --explain
+openctx search "How do I avoid a duplicate delivery?" --retrieval fallback --require-match --format json
+```
+
+An eligible exact, path or text match keeps the lexical order. Even one weak matching word suppresses vector discovery. A mandatory rule counts only if it also matched independently. Text without a direct match allows one vector attempt for optional evidence. No text means no attempt. Mandatory groups, links and packet limits still apply. The mode cannot retry a failed snapshot, requirement or budget with looser policy.
+
+An unavailable provider leaves the lexical outcome in place with `retrieval.degraded_reason`. In a default build this can be `feature_disabled`. Missing or changed caches report `index_missing` or `index_stale`. With `--require-match`, an empty answer produces exit 4 and `error.v1` carries the route in `details.retrieval`. A successful vector query below threshold has no degradation reason. It may deliver only mandatory evidence or an empty result.
+
 ## Contracts and boundaries
 
 Omit the mode to keep [v1](../schemas/v1) inputs and outputs. A CLI mode flag opts into v2. In [request.v2](../schemas/v2/request.v2.json), provide `retrieval` explicitly. The flag may override a valid request. Use `lexical` to request the existing order with route metadata. [search.v2](../schemas/v2/search.v2.json) and [packet.v2](../schemas/v2/packet.v2.json) report the mode and route. An actual vector query also records the provider fingerprint and threshold revision, including on an empty result. The [index report](../schemas/v1/index.v1.json) names the complete profile.
@@ -35,7 +46,7 @@ The index covers the configured authorized roots. Keep separate workspaces per p
 
 The disposable file is `$XDG_CACHE_HOME/openctx/<workspace-hash>.e5`, defaulting to `$HOME/.cache/openctx/`. Use an absolute cache base outside the project. Its parent must exist. The owned directory needs mode 0700 and the regular single-link file needs 0600. A build writes a temporary file then replaces one index atomically. The manifest binds the canonical workspace path, snapshot, source digest, model directory, profile, preprocessing and index version. Rebuild after edits, removals, policy changes or profile upgrades. Deleting the cache has no effect on lexical retrieval. A workspace rename requires a new index.
 
-If vector discovery is requested and cannot run, exit 2 with `SEMANTIC_UNAVAILABLE` gives the next step. Inspect `details.reason` in JSON. Check `openctx version --format json` for the feature, verify the mounted assets and rebuild the index. The runtime path comes only from the host. A workspace cannot select a dynamic library. Never enable a library supplied by an untrusted checkout. The profile limits builds to 8,192 passages. Exceeding that limit fails before replacing the previous cache.
+If explicit semantic discovery cannot run, exit 2 with `SEMANTIC_UNAVAILABLE` gives the next step. Inspect `details.reason` in JSON. Check `openctx version --format json` for the feature, verify the mounted assets and rebuild the index. The runtime path comes only from the host. A workspace cannot select a dynamic library. Never enable a library supplied by an untrusted checkout. The profile limits builds to 8,192 passages. Exceeding that limit fails before replacing the previous cache.
 
 ## Offline job
 
@@ -47,5 +58,6 @@ Initial Linux x86-64 release run with the pinned CPU profile, 14 concepts and 15
 | --- | --- | --- | --- | --- | --- |
 | Default | 10/22 | 11/22 | 6/6 | 0/30 | 1/8 |
 | Semantic | 10/22 | 10/22 | 6/6 | 0/30 | 0/8 |
+| Fallback | 12/22 | 13/22 | 6/6 | 0/30 | 1/8 |
 
-The private index used 24,178 bytes with the measured asset path. The build took 1.56 s. Three fresh semantic searches had median 1.49 s and p95 1.52 s including startup. Reusing an open workspace gave median 4.75 ms and p95 6.08 ms for 90 packets, including three lexical lookup cases per pass. The lexical median was 14.5 microseconds. The peak child RSS was 1,335,516 KiB. These are local observations. The threshold is deliberately conservative. It missed the Russian retry paraphrase. The model found the Chinese checkout and French receiving rules that lexical retrieval missed. No human acceptance, review time or monetary cost was observed.
+The private index used 24,178 bytes with the measured asset path. The build took 1.60 s. Three fresh semantic searches had median 1.48 s and p95 1.49 s including startup. Warm measurements used 90 packets per mode from a reused workspace. The lexical median was 17 microseconds. Semantic had median 4.76 ms and p95 6.05 ms, with 27 model queries per 30 cases. Fallback had median 4.40 ms and p95 5.89 ms, with 17 model queries per 30 cases. The peak child RSS was 1,335,412 KiB. These are local observations. The threshold is deliberately conservative. It missed the Russian retry paraphrase. The model found the Chinese checkout and French receiving rules that lexical retrieval missed. Fallback retained the lexical false positive on the eclipse question. No weak lexical result blocked a full target that semantic mode would have delivered here. See [the decision](adr/0013-fallback.md) and [the separate delivery trial](trials.md#optional-fallback-arm). No human acceptance, review time or monetary cost was observed.

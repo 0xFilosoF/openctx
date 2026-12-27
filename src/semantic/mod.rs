@@ -78,6 +78,8 @@ pub(crate) struct Route {
     provider_fingerprint: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     threshold_revision: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    degraded_reason: Option<String>,
 }
 
 impl Route {
@@ -87,6 +89,20 @@ impl Route {
             route: Retrieval::Lexical,
             provider_fingerprint: None,
             threshold_revision: None,
+            degraded_reason: None,
+        }
+    }
+
+    /// An unavailable optional provider preserves the lexical outcome and names the reason.
+    pub fn degraded(error: &Error) -> Self {
+        let reason = error
+            .details
+            .as_ref()
+            .and_then(|d| d["reason"].as_str())
+            .unwrap_or("provider_unavailable");
+        Self {
+            degraded_reason: Some(reason.to_owned()),
+            ..Self::lexical(Retrieval::Fallback)
         }
     }
 
@@ -96,6 +112,7 @@ impl Route {
             route: Retrieval::Semantic,
             provider_fingerprint: Some(fingerprint()),
             threshold_revision: Some(THRESHOLD),
+            degraded_reason: None,
         }
     }
 }
