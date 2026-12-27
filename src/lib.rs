@@ -109,7 +109,12 @@ pub mod fuzzing {
             entries: [("local".into(), "sample.md".into())].into(),
         };
         if let Ok(index) = Index::build(snapshot, config)
-            && let Ok(ranked) = retrieval::rank(&index, &req, retrieval::Strategy::Full, false)
+            && let Ok(ranked) = retrieval::rank(
+                &index,
+                &req,
+                retrieval::Strategy::Full,
+                retrieval::Purpose::Packet,
+            )
             && let Ok(result) = packet::pack(&index, &req, &ranked)
         {
             assert!(result.bytes.len() <= req.budget.limit);
