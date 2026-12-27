@@ -140,6 +140,31 @@ Suggested addition for manual review in the consuming project's agent instructio
 
 Use `openctx-workflow` for questions about existing rules and `openctx-author` to change them. Without a Skill, cite directly from local evidence and propose a diff for human review within the authorized scope. Do not claim a workflow ran without observing it.
 
+## Isolated client transport check
+
+Use a trusted Linux x86-64 host with unprivileged user namespaces,
+Bubblewrap, Python 3, Git, Bash and a disposable distribution containing
+`bin/codex`, `bin/claude`, `bin/opencode` and `bin/pi`. Include their
+runtime files, such as `codex-code-mode-host`, Node.js (tested with
+24.21.0) and the pi packages. Keep relative links within the distribution.
+It must contain only the executable tools and their dependencies.
+Use the versions in the table for comparable results.
+
+```sh
+cargo build --locked --release
+python3 scripts/client_trial.py --tools "$CLIENT_TOOLS" --binary target/release/openctx
+```
+
+Append `--client claude` to select one installation. The [launcher](../scripts/client_trial.py)
+mounts the distribution and system tools read-only, clears the environment
+and isolates the network, Git checkouts and home directory. Each client
+uses its own scratch space and synthetic credentials. Only the test
+projects receive the required client approvals. Loopback responses
+request actual MCP calls and file operations. A local wrapper counts packs
+and hook deliveries, and removes server guidance for the second condition.
+The resulting JSON reports tool discovery, two edits, when the rule became
+visible and the removal check. No real API key or user profile is needed.
+
 ## Client trial record
 
 Run independent clean sessions. Record host, version, model, code revision, snapshot, prompt ID, discovered Skill locations, actual tool calls, mandatory IDs, applied constraints, evidence gaps and verdict. Try each target separately, then both, and report which instructions actually affected behavior.
