@@ -4,6 +4,7 @@
 //! component at a time. Both the scanner and writers use these checks.
 
 mod snapshot;
+mod transaction;
 mod write;
 use {
     crate::domain::*,
@@ -19,7 +20,8 @@ use {
 };
 pub(crate) use {
     snapshot::scan,
-    write::{init, skill_files},
+    transaction::Plan,
+    write::{init, initial_config, skill_files},
 };
 
 /// The directory anchoring relative paths and its validated configuration.
@@ -181,20 +183,13 @@ pub(crate) fn discover(
     let file = if let Some(path) = explicit {
         cwd.join(path)
     } else {
-        let mut found = None;
-        for dir in cwd.ancestors() {
-            let here = ambient(dir)?;
-            if metadata(&here, "openctx.toml")?.is_some() {
-                found = Some(dir.join("openctx.toml"));
-                break;
-            }
-            if metadata(&here, ".git")?.is_some() {
-                break;
-            }
+        let (root, configured) = location(cwd)?;
+        if !configured {
+            return Err(Error::config(
+                "No openctx.toml found. Run openctx init or pass --bundle DIR.",
+            ));
         }
-        found.ok_or_else(|| {
-            Error::config("No openctx.toml found. Run openctx init or pass --bundle DIR.")
-        })?
+        root.join("openctx.toml")
     };
     let (parent, _) = parent_name(&file)?;
     let config = Config::parse(&read_input(&file, MAX_BYTES)?)?;
@@ -202,4 +197,19 @@ pub(crate) fn discover(
         root: parent.to_owned(),
         config,
     })
+}
+
+/// Prefer the nearest configuration. A Git entry (including a linked worktree)
+/// bounds discovery and anchors first setup when no configuration exists.
+pub(crate) fn location(cwd: &Path) -> Result<(PathBuf, bool)> {
+    for dir in cwd.ancestors() {
+        let here = ambient(dir)?;
+        if metadata(&here, "openctx.toml")?.is_some() {
+            return Ok((dir.to_owned(), true));
+        }
+        if metadata(&here, ".git")?.is_some() {
+            return Ok((dir.to_owned(), false));
+        }
+    }
+    Ok((cwd.to_owned(), false))
 }

@@ -23,6 +23,79 @@ The coordinator checks the first response and chooses the retry invariant. The s
 
 For a conflict example run `openctx -C fixtures/eval pack --task retention --as-of 2026-12-01T00:00:00Z` at the repository root. Compare the thirty-day guidance with the ninety-day dispute exception. If a worker cannot establish which scope applies, it should return `conflict`, cite both rules and ask the owner to resolve applicability. No implementation evidence or test success is implied.
 
+## Project setup
+
+```sh
+openctx add codex
+openctx status --format json
+openctx remove codex --dry-run
+```
+
+Run in a trusted checkout with the installed binary on PATH. The nearest
+`openctx.toml` wins. Otherwise setup starts at the first Git boundary,
+including a linked worktree, or the current directory outside Git.
+Choose an existing relative directory with `--root` when a nonstandard OKF
+index is detected. Setup leaves all Markdown in the bundle untouched. A
+nonempty workspace gets a read-only lookup of a known eligible ID. For an
+empty workspace give the returned first task to `openctx-author`.
+
+| Agent | Project location | Reader and author | Edit fallback |
+| --- | --- | --- | --- |
+| `codex` | [Trusted project MCP](https://developers.openai.com/codex/mcp/) in `.codex/config.toml` | `.agents/skills` | [Hooks](https://developers.openai.com/codex/hooks/) in `.codex/hooks.json` |
+| `claude` | [Project MCP](https://code.claude.com/docs/en/mcp) in `.mcp.json` | `.claude/skills` | [Hooks](https://code.claude.com/docs/en/hooks) in `.claude/settings.json` |
+| `opencode` | [Local MCP](https://opencode.ai/docs/mcp-servers/) in `opencode.json` or existing `opencode.jsonc` | `.agents/skills` | Skill and CLI |
+| `pi` | [Project MCP](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md) in `.pi/mcp.json` with direct exposure | `.agents/skills` | Skill and CLI |
+
+Approve project settings in the client. A client can ignore untrusted
+project files. Use `--no-mcp` for CLI-only access and `--no-hooks` to omit
+hooks. An existing compatible unowned entry is never removed. Exit 7 means
+setup found a conflicting entry. Review it before retrying. When upgrading
+from manually installed Skills, check the installed bytes as described below.
+
+`status` reports a verified local ID only after a successful read. A configured
+server or hook still needs a client trial. The local Skill byte check can be
+verified, missing or degraded. Disabled means an opt-out, unsupported means
+this adapter does not install that capability. The receipt in
+`.openctx/clients.json` contains ownership digests. Keep it with the managed
+files. For uninstall run `openctx remove AGENT`, inspect `preserved` entries
+and review the Git diff. Configuration and knowledge stay in place.
+
+### When the agent starts
+
+Before implementing, reviewing or delegating in a new scope, use
+`openctx_pack` (the client may prefix the tool name) with the task and known
+paths. If unavailable, invoke `openctx pack` through the reader Skill. Check
+again when a path becomes known, scope changes, a deadline passes or a new
+snapshot is observed. Reuse an unchanged packet. Fetch excerpts in full.
+Stop the affected action when a mandatory group fails. A coordinator checks
+the returned IDs and sends the same snapshot, evaluation time, required IDs
+and separate code revision to each delegate. Use independent tests for compliance.
+
+Supported edit events trigger a fallback check of the actual target paths.
+A current post-tool receipt suppresses duplicate delivery. Without one the
+hook evaluates a path-only pack locally. For Codex, or a required group in
+Claude Code, the first edit pauses with evidence for review. Retry after
+reading the cited rules. Optional Claude Code evidence uses additional context.
+Missing or timed-out evidence leaves the edit blocked. Shell edits, clients
+that ignore hooks and untrusted projects need separate enforcement. An
+advisory Skill cannot enforce policy. See [the adapter decision](adr/0007-setup.md).
+
+### External installer
+
+An installer such as `jf` can invoke these commands in the selected checkout.
+This Python example uses the standard library only and does not change client trust.
+
+```python
+import json
+import subprocess
+
+subprocess.run(["openctx", "add", "codex"], check=True)
+status = json.loads(subprocess.check_output(["openctx", "status", "--format", "json"]))
+if status["clients"]["codex"]["state"] != "configured":
+    raise SystemExit("Review openctx settings")
+print(status["next_action"])
+```
+
 ## Installing agent Skills
 
 | Skill | Use it to |
@@ -30,7 +103,7 @@ For a conflict example run `openctx -C fixtures/eval pack --task retention --as-
 | [openctx-workflow](../skills/openctx-workflow/SKILL.md) | Select rules for a task, answer questions from them and coordinate handoffs |
 | [openctx-author](../skills/openctx-author/SKILL.md) | Create, update, retire and validate rules |
 
-Both Skills run `openctx` commands only. They apply the same draft, freshness and replacement policy as the CLI.
+Both Skills support a CLI-only route. They apply the same draft, freshness and replacement policy as the CLI.
 
 ### Install with openctx
 
@@ -53,10 +126,10 @@ Choose project scope and the agents you use. The quotes keep the shell from expa
 
 | Intended host | Target or delivery | Client discovery and routing |
 | --- | --- | --- |
-| Codex | `agents` in `.agents/skills` | Untested |
-| OpenCode | `agents` | Untested |
+| Codex | `agents` in `.agents/skills` | See the trial record |
+| OpenCode | `agents` | See the trial record |
 | Kimi Code CLI | `agents` | Untested |
-| Claude Code | `claude` in `.claude/skills` | Untested |
+| Claude Code | `claude` in `.claude/skills` | See the trial record |
 | Shell-free chat | Authorized `openctx pack --format md` export | Untested |
 
 The CLI installer and byte checks have automated coverage. Client version, model, duplicate discovery and precedence require separate trials. If a client scans both directories, install to one location until you have tested precedence. Inspect host instructions, including any CLAUDE.md, first.
@@ -79,3 +152,30 @@ Run independent clean sessions. Record host, version, model, code revision, snap
 | Explain the meaning of an existing concept | Use the reader or cited local evidence |
 | Repair the metadata of a concept | Use the authorized authoring workflow or a proposed diff |
 | Correct a spelling mistake in a comment | Skip retrieval |
+
+### Linux client transport smoke run
+
+Synthetic delivery repository, 2026-12-27. Each row covers a fresh local
+clone and a linked worktree, two sessions per condition. A loopback model
+stub requested a path pack, checked that the retry text reached the next
+model request before a file existed, then requested two edits to that file.
+The real clients ran offline in disposable profiles. This measures tool
+delivery when requested. A stub cannot measure whether a model independently
+chooses the right tool or applies a rule correctly.
+
+| Client | Discovery in both checkouts | First tool | Evidence before first edit | Additional packs on second edit | Forced edit without server instructions | Clean removal |
+| --- | --- | --- | ---: | ---: | --- | ---: |
+| Codex CLI 0.180.0 | Two Skills and four MCP tools | `mcp__openctx.openctx_pack` | 2/2 | 0/2 | Hooks unapproved, no automatic delivery | 2/2 |
+| Claude Code 2.1.358 | Project MCP pending until enabled in the test profile | `mcp__openctx__openctx_pack` | 2/2 | 0/2 | Pre-edit context once, visible on next model request | 2/2 |
+| OpenCode 1.19.6 | Project MCP and Skills | `openctx_openctx_pack` | 2/2 | 0/2 | No automatic delivery | 2/2 |
+| pi 1.12.0 | Project Skills and direct MCP tools with project approval | `mcp__openctx__openctx_pack` | 2/2 | 0/2 | No automatic delivery | 2/2 |
+
+The second condition removed the server instructions and forced a write
+without a preceding lookup. Claude Code ran its pre-edit command and reused
+the receipt on repeat writes. Codex listed both hooks as untrusted even
+after project trust. Review them separately in the host. The Rust suite
+exercises the hook payload directly, including denied rules. The two other
+adapters rely on the Skill and CLI when guidance is missing. Do not treat
+advisory fallback as a gate. Removal left the original workspace, knowledge
+and synthetic edited file. No model API, private task, client credential or
+host profile was used.

@@ -27,6 +27,42 @@ pub(super) fn report(v: &Value) -> String {
             )
             .unwrap();
         }
+        Some("setup.v1") => {
+            let label = if v["planned"] == true {
+                "Preview"
+            } else if v["action"] == "remove" {
+                "Disconnected"
+            } else if v["state"] == "degraded" {
+                "Degraded"
+            } else if v["state"] == "missing" {
+                "Missing"
+            } else if v["eligible_rules"] == 0 {
+                "Connected · no project rules yet"
+            } else {
+                "Connected"
+            };
+            writeln!(
+                out,
+                "{label} · {}\n{} eligible rules",
+                data("workspace"),
+                data("eligible_rules")
+            )
+            .unwrap();
+            if v["action"] == "status" {
+                writeln!(out, "{}", data("clients")).unwrap();
+            } else if v["action"] == "add" {
+                writeln!(out, "{} · {}", data("agent"), data("capabilities")).unwrap();
+            }
+            if v["planned"] == true {
+                for path in v["changes"].as_object().unwrap().keys() {
+                    writeln!(out, "  {path}").unwrap();
+                }
+            }
+            for path in v["preserved"].as_array().into_iter().flatten() {
+                writeln!(out, "Preserved {}", field(path)).unwrap();
+            }
+            writeln!(out, "{}", data("next_action")).unwrap();
+        }
         Some("init.v1" | "skill.v1") => {
             let status = if v["planned"] == true {
                 "planned"

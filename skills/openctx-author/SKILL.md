@@ -1,18 +1,25 @@
 ---
 name: openctx-author
 description: Create, update, retire or validate project rules in an Open Knowledge Format bundle that openctx reads. Use when a rule, policy or procedure must be written down, corrected, replaced or checked. Use openctx-workflow to find and apply existing rules.
-compatibility: A host with shell access to openctx 0.1 and write access to the bundle.
+compatibility: A host with shell access to openctx 0.2 and write access to the bundle.
 ---
 # Write project rules
 
+For a first rule, inspect available tests, the README and decision records.
+Cite the test name and lines for one required behavior. Explain it in one
+sentence and identify the narrowest affected path. Check for an existing rule
+before proposing one draft. Flag uncertainty. Without evidence ask the team
+which behavior to protect. Never invent examples inside a real bundle.
+
 1. Find the bundle roots in openctx.toml. If the file is missing, preview
-   openctx init with --dry-run and ask before running it. Look for an existing rule with
+   openctx add with the intended agent and --dry-run and ask before running it. Look for an existing rule with
    openctx search and --all-statuses. Update that rule instead of adding another.
 2. Write one rule per Markdown file. Avoid the reserved names index.md and log.md.
 
    ```markdown
    ---
    type: Rule
+   status: draft
    title: Refund windows
    description: How fast cleared funds go back to the customer.
    x-openctx-paths: ["src/refunds/**"]
@@ -36,7 +43,7 @@ compatibility: A host with shell access to openctx 0.1 and write access to the b
    status: deprecated and point superseded_by to the replacement. Set stale_after
    only for a known review date. By default openctx leaves out drafts and stale rules
    and answers a retired name with its replacement.
-6. Run openctx check. Fix each error and explain each warning that stays.
+6. Run openctx check --strict. Fix each error and explain each warning that stays.
    Run openctx pack with --path set to a governed file and confirm the rule arrives
    whole. Run openctx impact with --path set to the rule file and review each rule
    that depends on it.

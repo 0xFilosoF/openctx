@@ -88,6 +88,8 @@ mod policies;
 mod reader;
 #[path = "cli/retrieval.rs"]
 mod retrieval;
+#[path = "cli/setup.rs"]
+mod setup;
 
 #[test]
 fn golden_and_request_override() {

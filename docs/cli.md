@@ -10,6 +10,10 @@ Task-scoped context selection for OKF bundles in Rust
 Usage: openctx [OPTIONS] <COMMAND>
 
 Commands:
+  add      Connect a project agent and check the first eligible rule
+  remove   Remove unchanged owned entries and keep all project knowledge
+  hook     Read one supported PreToolUse or PostToolUse event from stdin
+  status   Inspect project configuration, managed entries and local lookup health
   init     Create a workspace config and an empty knowledge directory
   mcp      Serve read-only tools over local MCP stdio. Use --as-of to pin a handoff
   version  Show binary, ranking, OKF pin and wire versions
@@ -50,6 +54,173 @@ Options:
 
   -V, --version
           Print version
+```
+
+## `openctx add`
+
+```text
+Connect a project agent and check the first eligible rule
+
+Usage: openctx add [OPTIONS] <AGENT>
+
+Arguments:
+  <AGENT>
+          [possible values: codex, claude, opencode, pi]
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --root <DIR>
+          Select an existing relative knowledge directory on first setup
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --no-mcp
+          Install the CLI route without MCP
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --no-hooks
+          Skip project hooks
+
+      --dry-run
+          Preview all changes without writing files
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx remove`
+
+```text
+Remove unchanged owned entries and keep all project knowledge
+
+Usage: openctx remove [OPTIONS] <AGENT>
+
+Arguments:
+  <AGENT>
+          [possible values: codex, claude, opencode, pi]
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --dry-run
+
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx hook`
+
+```text
+Read one supported PreToolUse or PostToolUse event from stdin
+
+Usage: openctx hook [OPTIONS] <AGENT>
+
+Arguments:
+  <AGENT>
+          [possible values: codex, claude, opencode, pi]
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx status`
+
+```text
+Inspect project configuration, managed entries and local lookup health
+
+Usage: openctx status [OPTIONS]
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
 ```
 
 ## `openctx init`

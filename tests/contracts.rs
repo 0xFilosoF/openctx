@@ -15,7 +15,7 @@ fn validators() -> BTreeMap<String, jsonschema::Validator> {
             validator,
         );
     }
-    assert_eq!(schemas.len(), 14);
+    assert_eq!(schemas.len(), 15);
     schemas
 }
 
@@ -51,6 +51,9 @@ fn all_published_objects_are_valid() {
     }
     for args in [
         vec!["version"],
+        vec!["status"],
+        vec!["add", "codex", "--dry-run"],
+        vec!["remove", "claude", "--dry-run"],
         vec!["pack", "--task", "retry", "--explain"],
         vec!["get", "local:rules/retry"],
         vec!["check"],

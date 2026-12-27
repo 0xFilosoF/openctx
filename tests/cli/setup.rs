@@ -1,0 +1,327 @@
+use super::*;
+
+fn contents(root: &Path, path: &str) -> String {
+    fs::read_to_string(root.join(path)).unwrap()
+}
+
+#[test]
+fn empty_connected_and_repeatable_setup() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    assert_eq!(ok(cwd, &["status"])["state"], "missing");
+    let preview = ok(cwd, &["add", "codex", "--dry-run"]);
+    assert_eq!(preview, ok(cwd, &["add", "codex", "--dry-run"]));
+    assert_eq!(preview["planned"], true);
+    assert_eq!(fs::read_dir(cwd).unwrap().count(), 0);
+    let response = run(cwd, &["add", "codex"]).assert().success();
+    let text = std::str::from_utf8(&response.get_output().stdout).unwrap();
+    assert!(text.contains("Connected · no project rules yet"));
+    assert!(
+        text.contains("status: draft") && text.contains("test") && text.contains("source lines")
+    );
+    assert_eq!(fs::read_dir(cwd.join("knowledge")).unwrap().count(), 0);
+    let v = ok(cwd, &["add", "codex"]);
+    assert_eq!(v["changed"], false);
+    assert_eq!(v["changes"], json!({}));
+    assert_eq!(v, ok(cwd, &["add", "codex"]));
+    assert_eq!(v["clients"]["codex"]["capabilities"]["mcp"], "configured");
+    assert_eq!(v["clients"]["codex"]["capabilities"]["reader"], "verified");
+    rule(cwd, "a", "status: draft\n", "pending");
+    rule(cwd, "z", "", "private words");
+    let status = ok(cwd, &["status"]);
+    assert_eq!(status["eligible_rules"], 1);
+    assert_eq!(status["verified_id"], "local:z");
+    assert!(!status.to_string().contains("private words"));
+    assert_eq!(status["state"], "verified");
+    assert_eq!(ok(cwd, &["remove", "codex", "--dry-run"])["planned"], true);
+    assert_eq!(status, ok(cwd, &["status"]));
+    ok(cwd, &["remove", "codex"]);
+    assert!(cwd.join("openctx.toml").is_file() && cwd.join("knowledge/z.md").is_file());
+    for path in [
+        ".openctx/clients.json",
+        ".codex/config.toml",
+        ".codex/hooks.json",
+        ".agents/skills/openctx-author/SKILL.md",
+    ] {
+        assert!(!cwd.join(path).exists(), "{path}");
+    }
+    assert_eq!(ok(cwd, &["remove", "codex"])["changed"], false);
+}
+
+#[test]
+fn respects_nested_projects_boundaries_spaces_and_ambiguous_roots() {
+    let dir = project();
+    let outer = dir.path();
+    let root = outer.join("sub project");
+    write(&root, ".git", "gitdir: ../linked");
+    let deep = root.join("src/nested");
+    fs::create_dir_all(&deep).unwrap();
+    for dir in ["one", "two words"] {
+        write(
+            &root,
+            &format!("{dir}/index.md"),
+            "---\nokf_version: '0.3'\n---\n# Index\n\n* [Retry](retry.md) - Test.\n",
+        );
+    }
+    write(&root, "two words/retry.md", "---\ntype: Rule\n---\nTest\n");
+    write(&root, "README.md", "ordinary");
+    response(&deep, &["add", "claude"], 2);
+    response(&deep, &["add", "claude", "--root", "absent"], 2);
+    let v = ok(&deep, &["add", "claude", "--root", "two words", "--no-mcp"]);
+    assert_eq!(v["verified_id"], "local:retry");
+    assert_eq!(
+        ok(&deep, &["add", "claude", "--root", "two words", "--no-mcp"])["changed"],
+        false
+    );
+    assert_eq!(contents(&root, "README.md"), "ordinary");
+    assert!(!root.join(".mcp.json").exists());
+    assert!(!outer.join(".claude").exists());
+    response(&deep, &["add", "codex", "--root", "one"], 2);
+    let config = contents(&root, "openctx.toml").replace("local", "team");
+    write(&root, "openctx.toml", &config);
+    let again = ok(&deep, &["add", "codex"]);
+    assert_eq!(again["verified_id"], "team:retry");
+    assert_eq!(contents(&root, "openctx.toml"), config);
+    fs::create_dir(deep.join("rules")).unwrap();
+    write(
+        &deep,
+        "openctx.toml",
+        "schema=1\n[[bundles]]\nalias='nested'\nroot='rules'\n",
+    );
+    let nested = ok(&deep, &["add", "pi"]);
+    assert_eq!(nested["bundles"][0]["alias"], "nested");
+    assert!(
+        deep.join(".agents/skills/openctx-workflow/SKILL.md")
+            .exists()
+    );
+}
+
+#[test]
+fn conflicts_abort_before_the_first_write_and_hand_edits_survive() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    let skill = ".agents/skills/openctx-workflow/SKILL.md";
+    write(cwd, skill, "mine");
+    response(cwd, &["add", "codex"], 7);
+    assert!(!cwd.join("openctx.toml").exists());
+    assert!(!cwd.join(".agents/skills/openctx-author").exists());
+    assert!(!cwd.join("knowledge").exists());
+    fs::remove_file(cwd.join(skill)).unwrap();
+    write(
+        cwd,
+        ".codex/config.toml",
+        "[mcp_servers.openctx]\ncommand='other'\n",
+    );
+    response(cwd, &["add", "codex", "--dry-run"], 7);
+    assert!(!cwd.join(".openctx").exists());
+    fs::remove_file(cwd.join(".codex/config.toml")).unwrap();
+    ok(cwd, &["add", "codex"]);
+    write(cwd, skill, "my edits");
+    write(
+        cwd,
+        ".codex/config.toml",
+        "[mcp_servers.openctx]\ncommand='custom'\n",
+    );
+    let status = ok(cwd, &["status"]);
+    assert_eq!(status["state"], "degraded");
+    assert_eq!(
+        status["clients"]["codex"]["capabilities"]["reader"],
+        "degraded"
+    );
+    let removed = ok(cwd, &["remove", "codex"]);
+    assert_eq!(removed["preserved"], json!([skill, ".codex/config.toml"]));
+    assert_eq!(contents(cwd, skill), "my edits");
+    assert!(contents(cwd, ".codex/config.toml").contains("custom"));
+}
+
+#[test]
+fn shared_and_preinstalled_skills_are_not_claimed_or_deleted() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    let path = ".agents/skills/openctx-author/SKILL.md";
+    let existing = include_str!("../../skills/openctx-author/SKILL.md");
+    write(cwd, path, existing);
+    ok(cwd, &["add", "codex"]);
+    ok(cwd, &["add", "opencode"]);
+    let pi = ok(cwd, &["add", "pi"]);
+    assert_eq!(pi["clients"]["pi"]["capabilities"]["mcp"], "configured");
+    ok(cwd, &["remove", "codex"]);
+    ok(cwd, &["remove", "pi"]);
+    ok(cwd, &["skill", "check", "--target", "agents"]);
+    ok(cwd, &["remove", "opencode"]);
+    assert_eq!(contents(cwd, path), existing);
+    assert!(
+        !cwd.join(".agents/skills/openctx-workflow/SKILL.md")
+            .exists()
+    );
+}
+
+#[test]
+fn configuration_round_trip_keeps_comments_hooks_and_other_servers() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    let files = [
+        (
+            ".codex/config.toml",
+            "# preferences\n[mcp_servers.notes]\ncommand='notes' # user\n",
+        ),
+        (
+            ".mcp.json",
+            r#"{ "mcpServers": { "notes":{"command":"notes"} } }"#,
+        ),
+        (
+            "opencode.jsonc",
+            "{\n// preserve\n\"mcp\":{\"notes\":{\"type\":\"local\"},},\n}\n",
+        ),
+        (
+            ".claude/settings.json",
+            r#"{"hooks":{"PreToolUse":[{"matcher":"Edit","hooks":[{"type":"command","command":"review"}]}]},"env":{"other":"keep"}}"#,
+        ),
+        (".codex/hooks.json", r#"{ "hooks": {"PostToolUse": []} }"#),
+    ];
+    for (name, data) in files {
+        write(cwd, name, data);
+    }
+    for client in ["codex", "claude", "opencode"] {
+        ok(cwd, &["add", client]);
+        assert_eq!(ok(cwd, &["add", client])["changed"], false);
+    }
+    assert!(contents(cwd, "opencode.jsonc").contains("// preserve"));
+    assert!(contents(cwd, ".claude/settings.json").contains("\"review\""));
+    assert!(!contents(cwd, ".openctx/clients.json").contains("notes"));
+    let file = contents(cwd, ".codex/config.toml");
+    write(cwd, ".codex/config.toml", &format!("{file}# hand edit\n"));
+    for client in ["codex", "claude", "opencode"] {
+        let v = ok(cwd, &["remove", client]);
+        assert_eq!(v["preserved"], json!([]));
+    }
+    for (name, data) in files {
+        let suffix = if name.ends_with("config.toml") {
+            "# hand edit\n"
+        } else {
+            ""
+        };
+        assert_eq!(contents(cwd, name), format!("{data}{suffix}"), "{name}");
+    }
+}
+
+#[test]
+fn cli_only_switch_and_strict_settings_validation() {
+    let dir = project();
+    let cwd = dir.path();
+    ok(cwd, &["add", "claude"]);
+    ok(cwd, &["add", "claude", "--no-mcp"]);
+    assert!(!cwd.join(".mcp.json").exists());
+    assert!(!contents(cwd, ".claude/settings.json").contains("PostToolUse"));
+    ok(cwd, &["add", "claude", "--no-hooks"]);
+    assert!(!cwd.join(".claude/settings.json").exists());
+    assert!(cwd.join(".mcp.json").exists());
+    ok(cwd, &["remove", "claude"]);
+    for bad in [
+        "{bad}",
+        "{\"mcpServers\":null}",
+        "{\"mcpServers\":{},\"mcpServers\":{}}",
+    ] {
+        write(cwd, ".mcp.json", bad);
+        response(cwd, &["add", "claude"], 7);
+        assert_eq!(contents(cwd, ".mcp.json"), bad);
+    }
+    write(
+        cwd,
+        "openctx.toml",
+        "schema=1\n[[bundles]]\nalias='local'\nroot='.'\n",
+    );
+    response(cwd, &["add", "codex"], 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn read_only_and_symlink_boundaries() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let d = tempdir().unwrap();
+    let cwd = d.path();
+    let outside = tempdir().unwrap();
+    symlink(outside.path(), cwd.join(".agents")).unwrap();
+    response(cwd, &["add", "codex"], 3);
+    assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
+    fs::remove_file(cwd.join(".agents")).unwrap();
+    fs::set_permissions(cwd, fs::Permissions::from_mode(0o555)).unwrap();
+    if fs::write(cwd.join("probe"), "").is_err() {
+        ok(cwd, &["add", "codex", "--dry-run"]);
+        response(cwd, &["add", "codex"], 3);
+        assert_eq!(fs::read_dir(cwd).unwrap().count(), 0);
+    }
+    fs::set_permissions(cwd, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn hook(cwd: &Path, client: &str, event: Value) -> Value {
+    let output = run(cwd, &["hook", client])
+        .env("TMPDIR", cwd.parent().unwrap())
+        .write_stdin(event.to_string())
+        .assert()
+        .success();
+    serde_json::from_slice(&output.get_output().stdout).unwrap()
+}
+
+#[test]
+fn first_edit_hook_covers_real_paths_and_reuses_only_current_evidence() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(cwd, "retry", "x-openctx-paths: [src/**]\n", "receipt");
+    let mut event = json!({"session_id":"fixture","hook_event_name":"PreToolUse","tool_name":"Edit",
+        "tool_input":{"file_path":cwd.join("src/a $x.rs")}});
+    let v = hook(cwd, "claude", event.clone());
+    assert!(
+        v["hookSpecificOutput"]["additionalContext"]
+            .as_str()
+            .unwrap()
+            .contains("receipt")
+    );
+    assert_eq!(hook(cwd, "claude", event.clone()), json!({}));
+    rule(cwd, "retry", "x-openctx-paths: [src/**]\n", "updated");
+    assert!(
+        hook(cwd, "claude", event.clone())
+            .to_string()
+            .contains("updated")
+    );
+    event["tool_input"]["file_path"] = json!("src/b");
+    assert!(
+        hook(cwd, "claude", event.clone())
+            .to_string()
+            .contains("updated")
+    );
+    event["tool_input"]["file_path"] = json!("../outside");
+    assert_eq!(
+        hook(cwd, "claude", event.clone())["hookSpecificOutput"]["permissionDecision"],
+        "deny"
+    );
+    event["tool_name"] = json!("Bash");
+    assert_eq!(hook(cwd, "claude", event), json!({}));
+    let patch = json!({"session_id":"fixture","hook_event_name":"PreToolUse","tool_name":"apply_patch",
+        "tool_input":{"command":"*** Begin Patch\n*** Update File: lib.rs\n*** Move to: src/a.rs\n*** End Patch"}});
+    assert_eq!(
+        hook(cwd, "codex", patch.clone())["hookSpecificOutput"]["permissionDecision"],
+        "deny"
+    );
+    assert_eq!(hook(cwd, "codex", patch.clone()), json!({}));
+    write(
+        cwd,
+        "openctx.toml",
+        include_str!("../../fixtures/policy/openctx.toml"),
+    );
+    let event = json!({"session_id":"fixture","hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"src/delivery/a"}});
+    for _ in 0..2 {
+        let result = hook(cwd, "claude", event.clone());
+        assert_eq!(result["hookSpecificOutput"]["permissionDecision"], "deny");
+        assert!(result.to_string().contains("REQUIRED_UNAVAILABLE"));
+    }
+    write(
+        cwd,
+        "knowledge/rules/retry.md",
+        include_str!("../../fixtures/policy/reviewed.md"),
+    );
+    let packet = ok(cwd, &["pack", "--path", "src/delivery/a"]);
+    let post = json!({"session_id":"fixture","hook_event_name":"PostToolUse","tool_name":"mcp__openctx__openctx_pack","tool_input":{"paths":["src/delivery/a"]},"tool_response":{"structuredContent":packet}});
+    assert_eq!(hook(cwd, "claude", post), json!({}));
+    assert_eq!(hook(cwd, "claude", event), json!({}));
+}

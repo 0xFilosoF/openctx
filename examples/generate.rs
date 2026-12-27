@@ -160,6 +160,22 @@ fn assets() -> Vec<(&'static str, Value)> {
         ("packet", packet()),
         ("impact", impact()),
         (
+            "setup",
+            schema(
+                "setup",
+                "action agent workspace bundles state planned changed changes clients capabilities eligible_rules verified_id preserved next_action",
+                json!({"action":choices("add remove status"),"agent":nullable(choices("codex claude opencode pi")),
+              "workspace":string(),"bundles":array(object("alias root",json!({"alias":pattern(ALIAS),"root":string()}),true)),
+              "state":choices("missing configured degraded verified"),"planned":bool_schema(),"changed":bool_schema(),
+              "changes":{"type":"object","additionalProperties":object("",json!({"create_directory":bool_schema(),"before":nullable(pattern(HASH)),"after":nullable(pattern(HASH))}),true)},
+              "clients":{"type":"object","additionalProperties":object("state",json!({"state":choices("missing configured degraded"),
+                "capabilities":{"type":"object","additionalProperties":choices("missing configured verified degraded unsupported disabled")}}),true)},
+              "capabilities":array(choices("reader author mcp hooks")),"eligible_rules":number(),"verified_id":nullable(id()),
+              "preserved":array(string()),"next_action":string()}),
+                false,
+            ),
+        ),
+        (
             "version",
             schema(
                 "version",
