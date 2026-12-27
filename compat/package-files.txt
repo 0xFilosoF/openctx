@@ -17,6 +17,7 @@ examples/delivery/packet.v1.json
 examples/delivery/request.v1.json
 examples/delivery/result.v1.json
 schemas/v1/check.v1.json
+schemas/v1/drift.v1.json
 schemas/v1/error.v1.json
 schemas/v1/eval-case.v1.json
 schemas/v1/eval.v1.json
@@ -67,6 +68,7 @@ src/packet/mod.rs
 src/packet/render.rs
 src/retrieval/mod.rs
 src/retrieval/rank.rs
+src/review/drift.rs
 src/review/mod.rs
 src/review/proposal.rs
 src/setup/hook.rs

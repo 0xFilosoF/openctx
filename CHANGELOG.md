@@ -10,6 +10,7 @@
 - A contributor trial runner measures evidence delivery across five arms and accepts a private, independently scored session driver.
 - Evaluation distinguishes ID coverage, full text and unobserved application.
 - `propose` prepares a read-only handoff for cited decisions, alternatives and reviewer overrides.
+- `drift` compares the PR and each reviewed code anchor, with an opt-in gate for protected rules.
 
 ### Changed
 

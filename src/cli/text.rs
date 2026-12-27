@@ -173,6 +173,28 @@ pub(super) fn report(v: &Value) -> String {
                 writeln!(out, "{}", field(q)).unwrap()
             }
         }
+        Some("drift.v1") => {
+            writeln!(
+                out,
+                "{}..{} · gate {}",
+                data("code_base"),
+                data("code_ref"),
+                data("gate")
+            )
+            .unwrap();
+            for item in v["findings"].as_array().into_iter().flatten() {
+                writeln!(
+                    out,
+                    "{}  {}  {}  {}  {}",
+                    field(&item["id"]),
+                    field(&item["state"]),
+                    field(&item["owner"]),
+                    item["reasons"],
+                    field(&item["next_action"])
+                )
+                .unwrap();
+            }
+        }
         Some("eval.v1") => writeln!(
             out,
             "Gate {}\n{}",

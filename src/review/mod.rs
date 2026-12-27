@@ -1,5 +1,6 @@
 //! Shared impact scope and read-only handoffs for knowledge maintainers.
 
+pub(crate) mod drift;
 pub(crate) mod proposal;
 use {
     crate::{domain::*, index::Index, okf::Concept},
@@ -97,8 +98,12 @@ impl<'a> Scope<'a> {
 /// Return every reachable protected ID, including broken and retired references.
 /// Delivery uses stricter traversal. Review must also locate the source of a failure.
 fn protected(index: &Index, req: &Resolved) -> BTreeSet<String> {
+    obligations(index, req.required.iter())
+}
+
+fn obligations<'a>(index: &'a Index, roots: impl Iterator<Item = &'a String>) -> BTreeSet<String> {
     let mut ids = BTreeSet::new();
-    let mut queue: Vec<_> = req.required.iter().collect();
+    let mut queue: Vec<_> = roots.collect();
     while let Some(id) = queue.pop() {
         if !ids.insert(id.clone()) {
             continue;

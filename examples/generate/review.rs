@@ -43,6 +43,35 @@ fn decisions() -> Value {
     )
 }
 
+fn drift() -> Value {
+    let anchor = object(
+        "repository commit",
+        json!({"repository":pattern(ALIAS),"commit":pattern("^(?:[0-9a-f]{40}|[0-9a-f]{64})$")}),
+        true,
+    );
+    let finding = object(
+        "id state reasons next_action protected owner evidence reviewed_code direct changed_paths since_review deleted lost_patterns references",
+        json!({
+            "id":id(),"state":choices("clean review_needed unknown invalid"),"reasons":array(string()),"next_action":string(),
+            "protected":bool_schema(),"owner":nullable(string()),"evidence":nullable(source()),"reviewed_code":nullable(anchor),
+            "direct":bool_schema(),"changed_paths":array(string()),"since_review":array(string()),"deleted":array(string()),
+            "lost_patterns":array(string()),"references":array(id())
+        }),
+        true,
+    );
+    schema(
+        "drift",
+        "snapshot_id as_of code_base code_ref repository heads paths matched_policies unresolved findings warnings gate",
+        json!({"snapshot_id":pattern(HASH),"as_of":time(),"code_base":code_ref(),"code_ref":code_ref(),"repository":pattern(ALIAS),
+            "heads":{"type":"object","additionalProperties":code_ref()},"paths":array(string()),
+            "matched_policies":{"type":"object","additionalProperties":array(string())},"unresolved":array(string()),
+            "findings":array(finding),"warnings":warnings(),"gate":object("enforced passed blocking",
+                json!({"enforced":bool_schema(),"passed":bool_schema(),"blocking":array(id())}),true)
+        }),
+        false,
+    )
+}
+
 pub(super) fn assets() -> Vec<(&'static str, Value)> {
     let proposal = object(
         "id action state owner source evidence open_questions direct references",
@@ -52,6 +81,7 @@ pub(super) fn assets() -> Vec<(&'static str, Value)> {
         true,
     );
     vec![
+        ("drift", drift()),
         (
             "proposal-evidence",
             schema(

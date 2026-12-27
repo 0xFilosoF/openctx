@@ -1,7 +1,9 @@
 #!/bin/sh
 # Exercise a maintainer's reviewed patch in a disposable repository only.
 set -eu
+original="$PWD"
 binary="$PWD/target/debug/openctx"
+adapter="$PWD/scripts/review_ci.py"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
@@ -44,3 +46,21 @@ done
 cmp packet.1 packet.2
 grep -q 'x-vendor: retained' knowledge/retry.md
 test "$(find knowledge -name '*.md' | wc -l)" -eq 1
+
+cat >> openctx.toml <<'POLICY'
+
+[[policies]]
+id = "delivery"
+paths = ["src/**"]
+require = ["local:retry"]
+POLICY
+echo 'fn send() { /* changed */ }' > src/send.rs
+git add src/send.rs
+git -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
+    -c core.hooksPath=/dev/null commit -qm 'Synthetic change'
+status=0
+python3 "$adapter" --binary "$binary" --base HEAD~1 --out review > summary.md || status=$?
+test "$status" -eq 5
+grep -q 'Unresolved protected rules · 1' summary.md
+grep -q 'local:retry' review/proposal.json
+(cd "$original" && cargo run --locked --example validate -- "$tmp/review/drift.json" "$tmp/review/proposal.json")

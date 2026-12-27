@@ -67,6 +67,11 @@ impl PathPolicy {
         Ok(())
     }
 
+    /// Pair each reviewed glob with its compiled matcher for drift checks.
+    pub fn patterns(&self) -> impl Iterator<Item = (&String, &GlobMatcher)> {
+        self.paths.iter().zip(&self.matchers)
+    }
+
     pub fn matches(&self, path: &str) -> bool {
         self.matchers.iter().any(|g| g.is_match(path))
     }

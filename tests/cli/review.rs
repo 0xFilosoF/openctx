@@ -194,3 +194,257 @@ fn a_replacement_stays_separate_until_review() {
         "unverified"
     );
 }
+
+use super::git::{commit, git};
+fn has_git() -> bool {
+    std::process::Command::new("git")
+        .arg("--version")
+        .output()
+        .is_ok()
+}
+
+fn finding<'a>(v: &'a Value, id: &str) -> &'a Value {
+    v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == id)
+        .unwrap()
+}
+
+fn review(cwd: &Path, id: &str, repo: &str, hash: &str, extra: &str) {
+    rule(
+        cwd,
+        id,
+        &format!(
+            "x-openctx-owner: payments\nsources: [{{resource: 'urn:test:delivery'}}]\nx-openctx-reviewed-code:\n  repository: {repo}\n  commit: '{hash}'\n{extra}"
+        ),
+        "Reviewed.",
+    );
+}
+
+#[test]
+fn drift_separates_diffs_protects_dependencies_and_clears_after_review() {
+    if !has_git() {
+        return;
+    }
+    let root = project();
+    let cwd = root.path();
+    git(cwd, &["init", "-q"]);
+    write(cwd, "src/old/send.rs", "one");
+    write(cwd, "src/obsolete.rs", "remove");
+    write(cwd, "src/refund.rs", "old");
+    commit(cwd, "reviewed");
+    let anchor = git(cwd, &["rev-parse", "HEAD"]);
+    write(cwd, "src/refund.rs", "new");
+    commit(cwd, "earlier change");
+    let base = git(cwd, &["rev-parse", "HEAD"]);
+    fs::create_dir(cwd.join("src/new")).unwrap();
+    fs::rename(cwd.join("src/old/send.rs"), cwd.join("src/new/send.rs")).unwrap();
+    fs::remove_file(cwd.join("src/obsolete.rs")).unwrap();
+    commit(cwd, "move and remove");
+    let head = git(cwd, &["rev-parse", "HEAD"]);
+    write(
+        cwd,
+        "openctx.toml",
+        "schema=1\n[[bundles]]\nalias='local'\nroot='knowledge'\n[[policies]]\nid='delivery'\npaths=['src/**']\nrequire=['local:retry']\n",
+    );
+    let fields = "x-openctx-paths: [src/old/**, src/new/**]\nx-openctx-requires: [/identity.md]\n";
+    review(cwd, "retry", "workspace", &anchor, fields);
+    review(cwd, "identity", "workspace", &anchor, "");
+    review(
+        cwd,
+        "inbound",
+        "workspace",
+        &anchor,
+        "x-openctx-requires: [/retry.md]\n",
+    );
+    rule(cwd, "unrelated", "", "Unknown.");
+    let args = &["drift", "--as-of", CLOCK, "--base", &base];
+    let report = ok(cwd, args);
+    assert_eq!(
+        report["paths"],
+        json!(["src/new/send.rs", "src/obsolete.rs", "src/old/send.rs"])
+    );
+    assert_eq!(report["code_ref"], head);
+    assert_eq!(
+        report["gate"]["blocking"],
+        json!(["local:identity", "local:retry"])
+    );
+    let hit = finding(&report, "local:retry");
+    assert_eq!(hit["state"], "review_needed");
+    assert_eq!(hit["lost_patterns"], json!(["src/old/**"]));
+    assert_eq!(
+        hit["deleted"],
+        json!(["src/obsolete.rs", "src/old/send.rs"])
+    );
+    assert_eq!(
+        hit["since_review"],
+        json!([
+            "src/new/send.rs",
+            "src/obsolete.rs",
+            "src/old/send.rs",
+            "src/refund.rs"
+        ])
+    );
+    assert_eq!(
+        finding(&report, "local:inbound")["references"],
+        json!(["local:retry"])
+    );
+    assert_eq!(finding(&report, "local:unrelated")["state"], "unknown");
+    let err = response(cwd, &["drift", "--base", &base, "--gate"], 5);
+    assert_eq!(err["code"], "DRIFT_FAILED");
+    assert_eq!(err["details"]["schema"], "drift.v1");
+    assert_eq!(report, ok(cwd, args));
+    let proposal = ok(cwd, &["propose", "--base", &base, "--head", "HEAD"]);
+    assert_eq!(proposal["code_ref"], head);
+    assert_eq!(proposal["paths"], report["paths"]);
+    review(cwd, "retry", "workspace", &head, fields);
+    review(cwd, "identity", "workspace", &head, "");
+    let clean = ok(cwd, &["drift", "--base", &base, "--gate"]);
+    assert_eq!(finding(&clean, "local:retry")["state"], "clean");
+    assert_eq!(clean["gate"]["passed"], true);
+    fs::remove_file(cwd.join("knowledge/identity.md")).unwrap();
+    let blocked = response(cwd, &["drift", "--base", &base, "--gate"], 5);
+    assert_eq!(
+        finding(&blocked["details"], "local:retry")["state"],
+        "invalid"
+    );
+    response(cwd, &["drift", "--base", "missing"], 3);
+}
+
+#[test]
+fn drift_distinguishes_unrelated_diverged_and_unavailable_history() {
+    if !has_git() {
+        return;
+    }
+    let root = project();
+    let cwd = root.path();
+    git(cwd, &["init", "-q", "-b", "primary"]);
+    write(cwd, "src/send.rs", "one");
+    commit(cwd, "base");
+    let anchor = git(cwd, &["rev-parse", "HEAD"]);
+    git(cwd, &["checkout", "-qb", "side"]);
+    write(cwd, "src/send.rs", "two");
+    commit(cwd, "side");
+    let other = git(cwd, &["rev-parse", "HEAD"]);
+    git(cwd, &["checkout", "-q", "primary"]);
+    write(cwd, "outside.txt", "three");
+    commit(cwd, "unrelated");
+    let paths = "x-openctx-paths: [src/**]\n";
+    review(cwd, "delivery", "workspace", &anchor, paths);
+    review(cwd, "diverged", "workspace", &other, paths);
+    review(cwd, "bad", "workspace", "HEAD", paths);
+    review(cwd, "missing", "workspace", &"c".repeat(40), paths);
+    review(
+        cwd,
+        "expired",
+        "workspace",
+        &anchor,
+        "stale_after: '2021-01-01'\n",
+    );
+    rule(cwd, "broken", "", "[missing](other.md)");
+    rule(
+        cwd,
+        "no-evidence",
+        &format!("x-openctx-reviewed-code: {{repository: workspace, commit: '{anchor}'}}\n"),
+        "Undocumented",
+    );
+    let args = &["drift", "--base", "HEAD~1", "--as-of", CLOCK, "--gate"];
+    let result = ok(cwd, args);
+    assert_eq!(finding(&result, "local:delivery")["state"], "clean");
+    for id in ["local:diverged", "local:missing", "local:no-evidence"] {
+        assert_eq!(finding(&result, id)["state"], "unknown");
+    }
+    assert_eq!(finding(&result, "local:bad")["state"], "invalid");
+    assert_eq!(finding(&result, "local:broken")["state"], "invalid");
+    assert_eq!(finding(&result, "local:expired")["state"], "review_needed");
+    commit(cwd, "knowledge");
+    let tmp = tempdir().unwrap();
+    git(
+        tmp.path(),
+        &[
+            "clone",
+            "-q",
+            "--no-local",
+            "--depth",
+            "1",
+            cwd.to_str().unwrap(),
+            "shallow",
+        ],
+    );
+    let shallow = ok(&tmp.path().join("shallow"), &["drift", "--base", "HEAD"]);
+    assert_eq!(finding(&shallow, "local:delivery")["state"], "unknown");
+}
+
+#[test]
+fn separate_checkouts_resolve_only_explicit_review_identities() {
+    if !has_git() {
+        return;
+    }
+    let root = project();
+    let cwd = root.path();
+    let ext = tempdir().unwrap();
+    let remote = ext.path();
+    for dir in [cwd, remote] {
+        git(dir, &["init", "-q"]);
+        write(dir, "src/change", "old");
+        commit(dir, "first");
+    }
+    let anchor = git(remote, &["rev-parse", "HEAD"]);
+    write(remote, "src/change", "new");
+    commit(remote, "changed");
+    review(
+        cwd,
+        "remote",
+        "payments",
+        &anchor,
+        "x-openctx-paths: [src/**]\n",
+    );
+    let unknown = ok(cwd, &["drift", "--base", "HEAD"]);
+    assert_eq!(finding(&unknown, "local:remote")["state"], "unknown");
+    let map = format!("payments={}", remote.display());
+    let report = ok(cwd, &["drift", "--base", "HEAD", "--repo", &map]);
+    let row = finding(&report, "local:remote");
+    assert_eq!(row["since_review"], json!(["src/change"]));
+    assert_eq!(row["changed_paths"], json!([]));
+    assert_eq!(row["state"], "review_needed");
+    response(
+        cwd,
+        &["drift", "--base", "HEAD", "--repo", &map, "--repo", &map],
+        2,
+    );
+}
+
+#[test]
+fn deleted_policy_target_and_missing_root_still_gate_in_a_nested_workspace() {
+    if !has_git() {
+        return;
+    }
+    let repo = tempdir().unwrap();
+    let cwd = repo.path().join("nested");
+    fs::create_dir(&cwd).unwrap();
+    ok(&cwd, &["init"]);
+    git(repo.path(), &["init", "-q"]);
+    write(&cwd, "src/old file.rs", "one");
+    write(repo.path(), "src/unrelated.rs", "other");
+    commit(repo.path(), "before");
+    let anchor = git(repo.path(), &["rev-parse", "HEAD"]);
+    fs::remove_file(cwd.join("src/old file.rs")).unwrap();
+    commit(repo.path(), "remove");
+    write(
+        &cwd,
+        "openctx.toml",
+        "schema=1\n[[bundles]]\nalias='local'\nroot='knowledge'\n[[policies]]\nid='delivery'\npaths=['src/**']\nrequire=['local:missing','local:retry']\n",
+    );
+    review(&cwd, "retry", "workspace", &anchor, "");
+    let err = response(&cwd, &["drift", "--base", "HEAD~1", "--gate"], 5);
+    let details = &err["details"];
+    let missing = finding(details, "local:missing");
+    assert_eq!(missing["state"], "invalid");
+    assert_eq!(missing["changed_paths"], json!(["src/old file.rs"]));
+    assert_eq!(
+        finding(details, "local:retry")["lost_patterns"],
+        json!(["src/**"])
+    );
+}

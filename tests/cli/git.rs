@@ -1,6 +1,6 @@
 use {super::*, std::process::Command as Git};
 
-fn git(cwd: &Path, args: &[&str]) -> String {
+pub(super) fn git(cwd: &Path, args: &[&str]) -> String {
     let out = Git::new("git")
         .current_dir(cwd)
         .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -26,7 +26,7 @@ fn git(cwd: &Path, args: &[&str]) -> String {
     );
     String::from_utf8(out.stdout).unwrap().trim().into()
 }
-fn commit(cwd: &Path, message: &str) {
+pub(super) fn commit(cwd: &Path, message: &str) {
     git(cwd, &["add", "--all"]);
     git(cwd, &["commit", "--quiet", "-m", message]);
 }

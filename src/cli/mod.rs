@@ -321,6 +321,26 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
                 input.as_deref(),
             )?
         }
+        Action::Drift {
+            base,
+            head,
+            repository,
+            repos,
+            expect_snapshot,
+            gate,
+        } => {
+            use crate::review::drift;
+            let p = project()?;
+            request.task = Some("drift".into());
+            request.expect_snapshot = expect_snapshot;
+            let comparison = crate::adapters::git::compare(&p.root, &base, &head)?;
+            let histories =
+                drift::Repositories::open(&p.root, &comparison.head, &cwd, repository, repos)?;
+            let req = request
+                .resolve(&p.config, now, Some(comparison))?
+                .with_policies(&p.config);
+            drift::report(&Workspace::load(p)?.index, &req, histories, gate)?
+        }
         Action::Eval {
             cases,
             strategy,

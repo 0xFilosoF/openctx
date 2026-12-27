@@ -6,9 +6,9 @@
 use {
     crate::domain::*,
     std::{
-        collections::BTreeSet,
+        collections::{BTreeMap, BTreeSet},
         io::Read,
-        path::Path,
+        path::{Path, PathBuf},
         process::{Command, Stdio},
         time::{Duration, Instant},
     },
@@ -114,57 +114,43 @@ fn validate(rev: &str) -> Result<()> {
     Ok(())
 }
 
-/// Resolve both revisions to commits, then collect sorted paths under the workspace.
-/// The diff starts at their merge base, so later commits on the base branch are left out.
-/// The NUL-delimited diff preserves spaces. Disabling rename detection keeps both paths.
-pub(crate) fn compare(root: &Path, base: &str, head: &str) -> Result<Comparison> {
-    validate(base)?;
-    validate(head)?;
-    let deadline = Instant::now() + Duration::from_secs(15);
-    let line = |args: &[&str]| -> Result<String> {
-        let out = String::from_utf8(execute(root, deadline, args)?).map_err(|_| unavailable())?;
-        let text = out
-            .strip_suffix('\n')
-            .ok_or_else(unavailable)?
-            .trim_end_matches('\r');
-        if text.chars().any(char::is_control) {
-            return Err(unavailable());
-        }
-        Ok(text.to_owned())
-    };
-    let top = line(&["rev-parse", "--show-toplevel"])?;
+fn line(root: &Path, deadline: Instant, args: &[&str]) -> Result<String> {
+    let out = String::from_utf8(execute(root, deadline, args)?).map_err(|_| unavailable())?;
+    let text = out
+        .strip_suffix('\n')
+        .ok_or_else(unavailable)?
+        .trim_end_matches('\r');
+    if text.chars().any(char::is_control) {
+        return Err(unavailable());
+    }
+    Ok(text.to_owned())
+}
+
+fn prefix(root: &Path, deadline: Instant) -> Result<PathBuf> {
+    let top = line(root, deadline, &["rev-parse", "--show-toplevel"])?;
     let top = Path::new(&top).canonicalize().map_err(|_| unavailable())?;
     let workspace = root.canonicalize().map_err(|_| unavailable())?;
     let prefix = workspace.strip_prefix(top).map_err(|_| unavailable())?;
-    let resolve = |rev: &str| -> Result<String> {
-        let id = line(&[
+    Ok(prefix.to_owned())
+}
+fn resolve(root: &Path, deadline: Instant, rev: &str) -> Result<String> {
+    let id = line(
+        root,
+        deadline,
+        &[
             "rev-parse",
             "--verify",
             "--end-of-options",
             &format!("{rev}^{{commit}}"),
-        ])?;
-        if !matches!(id.len(), 40 | 64) || !id.bytes().all(|c| c.is_ascii_hexdigit()) {
-            return Err(unavailable());
-        }
-        Ok(id)
-    };
-    let base = resolve(base)?;
-    let head = resolve(head)?;
-    let output = execute(
-        root,
-        deadline,
-        &[
-            "diff",
-            "--name-only",
-            "-z",
-            "--no-renames",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--ignore-submodules=all",
-            &format!("{base}...{head}"),
-            "--",
         ],
     )?;
+    if !matches!(id.len(), 40 | 64) || !id.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return Err(unavailable());
+    }
+    Ok(id)
+}
+
+fn paths(output: &[u8], prefix: &Path, limit: usize) -> Result<BTreeSet<String>> {
     if !output.is_empty() && !output.ends_with(&[0]) {
         return Err(unavailable());
     }
@@ -174,8 +160,12 @@ pub(crate) fn compare(root: &Path, base: &str, head: &str) -> Result<Comparison>
         .filter(|s| !s.is_empty())
         .enumerate()
     {
-        if n >= 10_000 {
-            return Err(Error::limit("Git diff exceeds 10,000 paths."));
+        if n >= limit {
+            return Err(Error::limit(if limit == 10_000 {
+                "Git diff exceeds 10,000 paths."
+            } else {
+                "Git tree exceeds 250,000 paths."
+            }));
         }
         let raw =
             std::str::from_utf8(raw).map_err(|_| Error::usage("Git filenames must be UTF-8."))?;
@@ -189,9 +179,119 @@ pub(crate) fn compare(root: &Path, base: &str, head: &str) -> Result<Comparison>
         };
         paths.insert(code_path(path.to_str().ok_or_else(Error::outside)?)?);
     }
+    Ok(paths)
+}
+
+fn diff(root: &Path, deadline: Instant, prefix: &Path, range: &str) -> Result<BTreeSet<String>> {
+    let output = execute(
+        root,
+        deadline,
+        &[
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--ignore-submodules=all",
+            range,
+            "--",
+        ],
+    )?;
+    paths(&output, prefix, 10_000)
+}
+
+/// Resolve both revisions to commits, then collect sorted paths under the workspace.
+/// The diff starts at their merge base, so later commits on the base branch are left out.
+/// The NUL-delimited diff preserves spaces. Disabling rename detection keeps both paths.
+pub(crate) fn compare(root: &Path, base: &str, head: &str) -> Result<Comparison> {
+    validate(base)?;
+    validate(head)?;
+    let deadline = Instant::now() + Duration::from_secs(15);
+    let prefix = prefix(root, deadline)?;
+    let base = resolve(root, deadline, base)?;
+    let head = resolve(root, deadline, head)?;
+    let paths = diff(root, deadline, &prefix, &format!("{base}...{head}"))?;
     Ok(Comparison {
         base,
         head,
         paths: paths.into_iter().collect(),
     })
+}
+
+/// A fixed, authorized head and its tracked files. Cache each reviewed anchor once.
+/// No command takes a path or a symbolic revision from OKF metadata.
+pub(crate) struct History {
+    pub head: String,
+    pub files: BTreeSet<String>,
+    root: PathBuf,
+    prefix: PathBuf,
+    changes: BTreeMap<String, Option<BTreeSet<String>>>,
+    remaining: usize,
+    deadline: Instant,
+}
+
+impl History {
+    pub fn open(root: &Path, head: &str, deadline: Instant) -> Result<Self> {
+        let prefix = prefix(root, deadline)?;
+        let head = resolve(root, deadline, head)?;
+        let names = execute(
+            root,
+            deadline,
+            &[
+                "ls-tree",
+                "-r",
+                "--full-name",
+                "--name-only",
+                "-z",
+                &head,
+                "--",
+                ".",
+            ],
+        )?;
+        let files = paths(&names, &prefix, 250_000)?;
+        Ok(Self {
+            head,
+            files,
+            root: root.to_owned(),
+            prefix,
+            changes: BTreeMap::new(),
+            remaining: 250_000,
+            deadline,
+        })
+    }
+
+    /// Missing commits, shallow history and diverged anchors cannot prove clean ancestry.
+    pub fn since(&mut self, commit: &str) -> Result<Option<&BTreeSet<String>>> {
+        if !self.changes.contains_key(commit) {
+            if self.changes.len() >= 256 {
+                return Err(Error::limit(
+                    "Review at most 256 distinct anchors per repository.",
+                ));
+            }
+            let changes = if execute(
+                &self.root,
+                self.deadline,
+                &["merge-base", "--is-ancestor", commit, &self.head],
+            )
+            .is_err()
+            {
+                None
+            } else {
+                let paths = diff(
+                    &self.root,
+                    self.deadline,
+                    &self.prefix,
+                    &format!("{commit}..{}", self.head),
+                )?;
+                self.remaining = self
+                    .remaining
+                    .checked_sub(paths.len())
+                    .ok_or_else(|| Error::limit("Cumulative review exceeds the path limit."))?;
+                Some(paths)
+            };
+            self.changes.insert(commit.to_owned(), changes);
+        }
+        Ok(self.changes[commit].as_ref())
+    }
 }
