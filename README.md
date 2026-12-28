@@ -43,10 +43,6 @@ openctx remove claude --dry-run
 preserve hand edits, shared Skills and every knowledge file.
 
 Thanks to [Hugging Face Funes](https://github.com/huggingface/funes) for the one-command onboarding idea and to the authors of [PR #318](https://github.com/huggingface/funes/pull/318) for showing how first-action guidance can help agents consult project rules.
-Funes helps coding agents recall decisions from past sessions. The guidance
-installed by `openctx add codex` asks Codex to check the project's local OKF
-rules before its first edit in a new scope. `openctx` works without Funes
-and does not read session transcripts.
 
 ### Install the agent Skills manually
 
