@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "state": {
+        "const": "present"
+      }
+    }
+  },
+  "properties": {
+    "locale": {
+      "type": "string"
+    },
+    "markdown": {
+      "type": "string"
+    },
+    "path": {
+      "type": "string"
+    },
+    "remote_id": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "string"
+    },
+    "schema": {
+      "const": "wiki-live.v1"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "present",
+        "absent",
+        "deleted"
+      ]
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "state",
+    "path",
+    "locale"
+  ],
+  "then": {
+    "required": [
+      "remote_id",
+      "revision",
+      "title",
+      "markdown",
+      "sha256"
+    ]
+  },
+  "title": "openctx wiki-live.v1",
+  "type": "object"
+}

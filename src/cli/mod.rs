@@ -5,6 +5,7 @@
 
 mod args;
 mod text;
+mod wiki;
 use {
     crate::{
         adapters::fs,
@@ -341,6 +342,12 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
                 .with_policies(&p.config);
             drift::report(&Workspace::load(p)?.index, &req, histories, gate)?
         }
+        Action::Wiki { action } => wiki::run(
+            action,
+            project()?,
+            &cwd,
+            parse_time(cli.as_of.as_deref(), now)?,
+        )?,
         Action::Eval {
             cases,
             strategy,

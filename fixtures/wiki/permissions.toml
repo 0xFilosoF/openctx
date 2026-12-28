@@ -1,0 +1,31 @@
+[[grants]]
+audience = "Support engineers"
+locale = "en"
+source = "local:rules/exception"
+sha256 = "f1696ed5ceea9cc01f47a518b031253d386c5b0c9d2e1f04da11412da31d6129"
+lines = [8, 8]
+facts = { "New delivery" = "new-id" }
+
+[[grants]]
+audience = "Support engineers"
+locale = "en"
+source = "local:rules/retry"
+sha256 = "fb0ffca5fe1a84d62fb6e76958b7e31a176589ddfa027d9238b064c693ee458c"
+lines = [8, 8]
+facts = { "Which identifier stays the same across attempts" = "original-id" }
+
+[[grants]]
+audience = "Support engineers"
+locale = "fr"
+source = "local:rules/retry"
+sha256 = "fb0ffca5fe1a84d62fb6e76958b7e31a176589ddfa027d9238b064c693ee458c"
+lines = [8, 8]
+facts = { "Which identifier stays the same across attempts" = "original-id" }
+
+[[grants]]
+audience = "Engineers"
+locale = "en"
+source = "local:rules/retry"
+sha256 = "fb0ffca5fe1a84d62fb6e76958b7e31a176589ddfa027d9238b064c693ee458c"
+lines = [8, 10]
+facts = { "Which identifier stays the same across attempts" = "original-id" }

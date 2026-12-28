@@ -38,6 +38,13 @@ schemas/v1/trial-observation.v1.json
 schemas/v1/trial-session.v1.json
 schemas/v1/trials.v1.json
 schemas/v1/version.v1.json
+schemas/v1/wiki-baseline.v1.json
+schemas/v1/wiki-draft.v1.json
+schemas/v1/wiki-live.v1.json
+schemas/v1/wiki-plan.v1.json
+schemas/v1/wiki-render.v1.json
+schemas/v1/wiki-update.v1.json
+schemas/v1/wiki-validation.v1.json
 skills/openctx-author/SKILL.md
 skills/openctx-workflow/SKILL.md
 src/adapters/fs/mod.rs
@@ -52,6 +59,7 @@ src/app.rs
 src/cli/args.rs
 src/cli/mod.rs
 src/cli/text.rs
+src/cli/wiki.rs
 src/domain/config.rs
 src/domain/delivery.rs
 src/domain/mod.rs
@@ -75,3 +83,7 @@ src/setup/hook.rs
 src/setup/mod.rs
 src/setup/settings.rs
 src/skill.rs
+src/wiki/draft.rs
+src/wiki/mod.rs
+src/wiki/plan.rs
+src/wiki/reconcile.rs

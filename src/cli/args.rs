@@ -171,6 +171,11 @@ pub(super) enum Action {
         #[arg(long)]
         gate: bool,
     },
+    /// Prepare editable documentation without contacting the wiki.
+    Wiki {
+        #[command(subcommand)]
+        action: super::wiki::Action,
+    },
     /// Measure retrieval and delivery on fixed JSONL cases.
     Eval {
         #[arg(long, value_name = "FILE")]

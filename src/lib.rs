@@ -65,6 +65,7 @@ mod retrieval;
 mod review;
 mod setup;
 mod skill;
+mod wiki;
 
 pub use {
     app::Workspace,

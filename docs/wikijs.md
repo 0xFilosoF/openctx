@@ -1,4 +1,6 @@
-# Publish rules to Wiki.js
+# Publish a pull-only mirror to Wiki.js
+
+For pages that people edit, use [the documentation brief and review workflow](wiki.md). Give those destinations a separate publisher.
 
 Wiki.js can show approved rules to people who do not work in Git. Keep the Git bundle as the only source and publish generated copies in one direction. openctx does not connect to Wiki.js.
 
