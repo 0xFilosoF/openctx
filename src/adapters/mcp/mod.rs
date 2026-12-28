@@ -9,7 +9,7 @@ use {
     rmcp::{
         ErrorData, RoleServer, ServerHandler, ServiceExt,
         model::{
-            CallToolRequestParams, CallToolResponse, CallToolResult, Implementation,
+            CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
             ListToolsResult, PaginatedRequestParams, ProtocolVersion, ServerCapabilities,
             ServerConfig,
         },
@@ -41,7 +41,7 @@ fn changed() -> Error {
 }
 
 impl Binding {
-    fn call(&self, op: Operation, mut request: Request) -> Result<Value> {
+    fn call(&self, op: Operation, mut request: Request) -> Result<CallToolResult> {
         if let Some(file) = &self.file {
             let fresh = fs::discover(&self.root, Some(file), None)?;
             if json_line(&fresh.config) != json_line(&self.config) {
@@ -79,7 +79,18 @@ impl Binding {
                 let packet = workspace.deliver(&req, false, false)?;
                 serde_json::from_str(&packet.bytes).map_err(|_| internal())?
             }
-            Operation::Get(id) => workspace.get(&req, &id, false)?,
+            Operation::Get(id) => workspace.get(&req, &id, false).map_err(|mut error| {
+                // Follow replacements without parsing the human-readable error.
+                let index = &workspace.index;
+                if error.code == "NO_MATCH"
+                    && let Some(&i) = index.ids.get(&id)
+                    && let Ok((target, _)) = retrieval::redirect(index, i)
+                    && retrieval::exclusion(&index.docs[target], &req) == Some("draft")
+                {
+                    error.message = tools::DRAFT_HINT.into();
+                }
+                error
+            })?,
             Operation::Search(limit) => workspace.search(&req, false, limit, false)?,
             Operation::Impact => {
                 let mut report = workspace.impact(&req)?;
@@ -110,12 +121,27 @@ impl Binding {
                 report
             }
         };
-        if json_line(&result).len() > MAX_RESULT {
+        let size = json_line(&result).len();
+        if size > MAX_RESULT {
             return Err(Error::limit(
                 "MCP evidence exceeds 256 KiB. Narrow the request or split the rule and retry.",
             ));
         }
-        Ok(result)
+        // Preserve the canonical CLI object and its first text copy. An empty
+        // search in a draft-only workspace may have no matching omission.
+        let guide = result["outcome"] == "empty"
+            && !req.policy.allow_drafts
+            && (result["omitted"].get("draft").is_some()
+                || (!workspace.index.docs.is_empty()
+                    && workspace.index.docs.iter().all(|d| d.status == "draft")));
+        let mut reply = CallToolResult::structured(result);
+        if guide {
+            let hint = ContentBlock::text(tools::EMPTY_HINT);
+            if size + json_line(&hint).len() <= MAX_RESULT {
+                reply.content.push(hint);
+            }
+        }
+        Ok(reply)
     }
 }
 
@@ -196,7 +222,7 @@ impl ServerHandler for Server {
             },
         };
         Ok(match result {
-            Ok(value) => CallToolResult::structured(value).into(),
+            Ok(value) => value.into(),
             Err(error) => failure(error),
         })
     }

@@ -12,7 +12,10 @@ pub(super) const MAX_RESULT: usize = 256 << 10;
 const MAX_INPUTS: usize = 128;
 const MAX_HITS: usize = 50;
 
-pub(super) const INSTRUCTIONS: &str = r#"Before implementation, review or delegation call openctx_pack, for example {"task":"change retries","paths":["src/send.rs"]}. If files are unknown, send task alone. Repeat with exact workspace-relative file paths before editing, including shell writes. Directories do not cover their children. Reuse only within the same scope and snapshot. Read excerpts in full. Resolve errors before proceeding. Pause the affected action if required evidence is unavailable."#;
+pub(super) const INSTRUCTIONS: &str = r#"Before implementation, review or delegation call openctx_pack, for example {"task":"change retries","paths":["src/send.rs"]}. If files are unknown, send task alone. Repeat with exact workspace-relative file paths before editing, including shell writes. Directories do not cover their children. Reuse only within the same scope and snapshot. Read excerpts in full. On empty check paths, omissions and tests. Drafts are excluded by default. Turn each required rule into a behavior check and report the result. Resolve errors before proceeding. Pause the affected action if required evidence is unavailable."#;
+
+pub(super) const EMPTY_HINT: &str = "No evidence returned. Drafts are excluded. Check exact file paths, omissions and project tests. For review, authorized local authors can use openctx search TERM --all-statuses. Never use a draft as an approved rule.";
+pub(super) const DRAFT_HINT: &str = "This draft is excluded from delivery. Authorized local authors can run openctx check --strict and preview with openctx pack --allow-drafts --require ID. Trust and freshness still apply. Recheck ordinary delivery after review.";
 
 /// Each tool has one strict, bounded input schema. The CLI resolver checks the
 /// remaining semantics (e.g. paths, qualified names and incompatible budgets).
@@ -48,7 +51,7 @@ pub(super) fn list() -> Vec<Tool> {
         ),
         (
             "openctx_get",
-            "Read a complete eligible rule by qualified ID at the expected snapshot.",
+            "Read a complete eligible rule by qualified ID at the expected snapshot. For draft review use the authorized local CLI.",
             json!({"id":{"type":"string"},"expect_snapshot":snapshot}),
             vec!["id"],
         ),

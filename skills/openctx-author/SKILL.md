@@ -13,9 +13,11 @@ which behavior to protect. Never invent examples inside a real bundle.
 
 1. Find bundle roots in .openctx/config.toml or the legacy openctx.toml.
    Inspect Evidence drafts against the cited revision before proposing rules.
-   If the file is missing, preview
-   openctx add with the intended agent and --dry-run and ask before running it. Look for an existing rule with
-   openctx search and --all-statuses. Update that rule instead of adding another.
+   If the configuration is missing, preview openctx add with the intended
+   agent and --dry-run and ask before running it. Use the authorized local
+   CLI to find an existing rule with `openctx search TERM --all-statuses`.
+   Revise the existing rule on a review branch. For collected source
+   references, try `openctx search Review --all-statuses`.
 2. Write one rule per Markdown file. Avoid the reserved names index.md and log.md.
 
    ```markdown
@@ -37,18 +39,27 @@ which behavior to protect. Never invent examples inside a real bundle.
    - x-openctx-requires lists rules that must always arrive together with this one.
    - x-openctx-roles lists roles that should see the rule earlier.
    - title, tags and the body are searched as text. Use the words of a typical task.
-3. State only what a source supports and list it in sources. Ask when a fact is
-   unknown. Never add a verified entry for your own text. Record a human: entry only
+3. State only what a source supports and list it in sources. Separate observed
+   behavior from a new team decision. Give a test input, expected result and
+   an edge case the implementation must handle. Ask when a fact is unknown.
+   Never add a verified entry for your own text. Record a human: entry only
    when that person confirmed the content and gave you the identifier to use.
 4. Keep a rule short enough to arrive whole. Split unrelated obligations into files.
 5. Mark unfinished text with status: draft. To retire a rule, keep its file, set
    status: deprecated and point superseded_by to the replacement. Set stale_after
    only for a known review date. By default openctx leaves out drafts and stale rules
    and answers a retired name with its replacement.
-6. Run openctx check --strict. Fix each error and explain each warning that stays.
-   Preview drafts with openctx pack --allow-drafts --require ID --path FILE.
-   After approval repeat with --path FILE alone and confirm the rule arrives whole. Run openctx impact with --path set to the rule file and review each rule
-   that depends on it.
+6. MCP is read-only. Save the Markdown through the authorized host. An
+   openctx_get NO_MATCH for a draft is expected under the default policy.
+   Run `openctx check --strict` locally. Fix draft errors and report
+   unresolved findings.
+   Preview with `openctx pack --allow-drafts --require ID` using the actual
+   qualified ID. Trust, expiry and dependency checks still apply. Report a
+   blocked preview to the owner. Never lower trust or self-approve.
+   After approval repeat `openctx pack --path FILE --format json` using an
+   affected code file and ordinary policy. Verify the expected ID and full
+   text without forcing inclusion. Run openctx impact with --path set to
+   the rule file and review each rule that depends on it.
 7. Describe the code on the main branch. When a rule follows from a code change,
    update it after that change is merged, in a separate pull request or a later CI
    step. Leave the edit for human review.
