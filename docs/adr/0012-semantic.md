@@ -15,7 +15,7 @@ Provision these files separately. The [E5 model card](https://huggingface.co/int
 
 The optional dependencies are [ort 2.0.0-rc.15](https://docs.rs/ort/2.0.0-rc.15/ort/) with dynamic loading and API 31, and [sentencepiece-rust 0.1.1](https://docs.rs/sentencepiece-rust/0.1.1/sentencepiece_rust/). The latter has no dependencies. Two broader tokenizer stacks pulled in unmaintained dependencies. The pinned encoder and the model's tokenizer.json via tokenizers 0.22.2 produced identical input IDs on 2,032 sampled lines. Literal special-token strings in document text are ordinary SentencePiece input.
 
-The eight additions to Cargo.lock include the two direct dependencies, ort-sys, libloading, ndarray, matrixmultiply, rawpointer and num-complex. The dependency review issue for this change is **Review the pinned E5 runtime at each upgrade**. The release maintainer owns the ISC allowance for libloading 0.9.1, the native loader needed by ort. Its permission and copyright notice must travel with binaries. The allowance expires on dependency change or 2027-03-31, whichever comes first. Recheck the license before renewing. No security advisory is ignored.
+The eight additions to Cargo.lock include the two direct dependencies, ort-sys, libloading, ndarray, matrixmultiply, rawpointer and num-complex. The release maintainer tracks the ISC allowance for libloading 0.9.1, the native loader needed by ort, in [issue #18](https://github.com/0xFilosoF/openctx/issues/18). Its permission and copyright notice must travel with binaries. The allowance expires on dependency change or 2027-03-31, whichever comes first. Recheck the license before renewing. No security advisory is ignored.
 
 ## Preprocessing and evaluation
 
