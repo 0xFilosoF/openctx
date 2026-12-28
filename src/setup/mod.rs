@@ -511,7 +511,7 @@ pub(crate) fn run(
     let next_action = if action == "remove" {
         "Review preserved files with openctx status."
     } else if state == "missing" {
-        "Run openctx add codex or openctx add claude."
+        "Run openctx add claude for Claude Code or openctx add codex for Codex."
     } else if state == "degraded" {
         "Review local configuration and run openctx check."
     } else if eligible == 0 {

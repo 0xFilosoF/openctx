@@ -47,7 +47,7 @@ fn classify(path: &str) -> Option<Kind> {
     let components = || path.split('/');
     match name {
         "GLOSSARY.md" | "GLOSSARY-MAP.md" | "CONTEXT.md" => return Some(Kind::Glossary),
-        "AGENTS.md" => return Some(Kind::Instructions),
+        "CLAUDE.md" | "AGENTS.md" => return Some(Kind::Instructions),
         _ => {}
     }
     if name.ends_with(".md") || name.ends_with(".rst") {
@@ -237,7 +237,7 @@ fn draft(
     let data = evidence.source(path)?;
     let mut paths = vec![path];
     paths.extend(candidate.related.keys().map(String::as_str));
-    let source = format!("git:{head}/{}", path.replace(' ', "%20"));
+    let source = format!("git:{head}/{}", evidence.source_path(path)?);
     let title = json!(format!("Review {path}"));
     let mut text = format!(
         "---\ntype: Evidence\nstatus: draft\ntitle: {title}\ngenerated:\n  by: openctx-init\nsources:\n  - resource: {source}\nx-source-sha256: \"{}\"\nx-openctx-paths: {}\n---\nReview `{path}` at `{head}`. Confirm the current behavior against the source before writing a rule.\n",
@@ -278,14 +278,9 @@ pub(super) fn collect(
             "Supply at most twelve distinct files to init --path.",
         ));
     }
-    if !root.join(".git").exists() {
-        if !focus.is_empty() {
-            return Err(Error::new(
-                3,
-                "GIT_UNAVAILABLE",
-                "Run init --path at a Git workspace with a readable HEAD.",
-            ));
-        }
+    // Explicitly configured workspaces can be subtrees of a Git checkout.
+    // The Git adapter confines tree and log reads to that workspace.
+    if focus.is_empty() && !root.join(".git").exists() {
         return Ok(Collection {
             report: json!({"state":"no_repository"}),
             ..Collection::default()

@@ -14,6 +14,12 @@ implementation files in a non-bulk commit. Favor smaller changes, then
 source kind and joint frequency. Prefer conventional matching test names
 when those signals tie. A filename alone cannot create a link. No source body or commit message is copied.
 
+Include tracked CLAUDE.md and AGENTS.md as instruction references. Keep their
+bodies out of generated drafts. Reject roots inside either reserved config
+path before staging files. For local authors the review step points at the
+original Evidence record. This audit view is independent of packet budgets
+and review levels. Ordinary delivery after approval still uses those checks.
+
 The report adds optional counts and a review instruction to `init.v1`.
 For an explicit selection, `collection.paths` records the normalized scope.
 `selected` includes new and byte-identical references. `added` counts planned

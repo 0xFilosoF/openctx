@@ -5,7 +5,7 @@ use crate::domain::*;
 use std::path::Path;
 use time::OffsetDateTime;
 
-const REVIEW: &str = "Drafts need review. Use openctx search Review --all-statuses and openctx pack --allow-drafts --require ID. Check the source, write one scoped rule with a regression test and request review.";
+const REVIEW: &str = "Drafts need review. Authorized authors can use openctx search Review --all-statuses and openctx get ID --original for local audit only. Check the source, write one scoped rule with a regression test and request review.";
 
 /// Conventional roots can be adopted in place. Never guess between two stores.
 pub(super) fn choose(plan: &Plan) -> Result<String> {
@@ -60,7 +60,7 @@ fn prepare(
     };
     if root == "."
         || root == ".openctx"
-        || [fs::CONFIG, super::RECEIPT]
+        || [fs::CONFIG, fs::LEGACY, super::RECEIPT]
             .iter()
             .any(|name| Path::new(&root).starts_with(name))
     {
@@ -163,7 +163,7 @@ pub(super) fn next_action(
             "Run"
         };
         return format!(
-            "{when} openctx pack --allow-drafts --require {id} to inspect evidence. Check the cited commit, related tests and later changes. Use openctx-author to propose one scoped rule with status: draft, sources and a regression check. Run openctx check --strict. After approval verify ordinary delivery for the affected file."
+            "{when} openctx get {id} --original for authorized local audit only. This draft is unapproved. Compare the cited change with its parent, related tests and later revisions. Use openctx-author to propose one scoped rule with status: draft, sources and a regression check. Run openctx check --strict. After approval verify ordinary delivery for the affected file."
         );
     }
     if seeded.report["preserved"]

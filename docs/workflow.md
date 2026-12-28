@@ -71,11 +71,12 @@ New projects use `.openctx/config.toml` and `.openctx/knowledge/`.
 Resolve multiple candidates or a nonstandard OKF index with `--root DIR`.
 `init --root DIR` can create the directory. `add --root DIR` needs an existing
 directory. Explicit roots and previously configured projects skip automatic collection.
-`init --empty` and `add codex --empty` skip Git and preserve existing files.
+`init --empty` and `add claude --empty` skip Git and preserve existing files.
 
 Collection pins local HEAD. The JSON report lists the revision, shallow
 and truncation flags, counts and selected IDs. Inspect each candidate with
-`openctx pack --allow-drafts --require ID` using its reported ID. For a test,
+`openctx get ID --original` using its reported ID for authorized local audit only.
+This view includes unapproved material outside normal delivery. For a test,
 check the assertion and implementation. For a decision, follow its references
 and look for later changes. Write one scoped rule with sources, have it reviewed
 and mark it stable once approved. Remove obsolete draft references during review.

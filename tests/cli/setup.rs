@@ -483,7 +483,7 @@ fn first_setup_collects_committed_sources_and_keeps_drafts_out_of_delivery() {
         status["next_action"]
             .as_str()
             .unwrap()
-            .contains("--allow-drafts")
+            .contains("--original")
     );
     assert_eq!(ok(&repo, &["check", "--strict"])["counts"]["info"], 3);
     assert_eq!(
@@ -755,7 +755,7 @@ fn scoped_init_checks_paths_and_limits_before_writing() {
         result["next_action"]
             .as_str()
             .unwrap()
-            .contains("--require team:review/")
+            .contains("get team:review/")
     );
     assert_eq!(contents(cwd, "openctx.toml"), cfg);
     assert_eq!(ok(cwd, &["get", "team:decision"])["body"], "Original");
@@ -800,4 +800,98 @@ fn scoped_init_prioritizes_direct_and_narrow_changes_over_busy_tests() {
         "tests/common9.rs"
     );
     assert_eq!(next["collection"]["selected"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn init_rejects_reserved_roots_before_making_a_second_config() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    for root in [
+        "openctx.toml",
+        "openctx.toml/adr",
+        ".openctx/config.toml/adr",
+    ] {
+        response(cwd, &["init", "--root", root, "--dry-run"], 2);
+        response(cwd, &["init", "--root", root], 2);
+    }
+    assert_eq!(fs::read_dir(cwd).unwrap().count(), 0);
+}
+
+#[test]
+fn local_draft_review_works_with_strict_delivery_and_a_small_budget() {
+    use super::git::{commit, git};
+    if std::process::Command::new("git")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        return;
+    }
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    git(cwd, &["init", "-q"]);
+    write(cwd, "CLAUDE.md", "Never copy this body");
+    commit(cwd, "seed");
+    ok(cwd, &["init", "--empty"]);
+    let path = ".openctx/config.toml";
+    write(
+        cwd,
+        path,
+        &format!(
+            "{}\n[selection]\nmin_trust='human-reviewed'\nmax_bytes=512\n",
+            contents(cwd, path)
+        ),
+    );
+    let setup = ok(cwd, &["init", "--path", "CLAUDE.md"]);
+    let id = setup["collection"]["selected"][0]["id"].as_str().unwrap();
+    assert!(
+        setup["next_action"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("get {id} --original"))
+    );
+    let audit = ok(cwd, &["get", id, "--original"]);
+    assert!(audit["body"].as_str().unwrap().contains("CLAUDE.md"));
+    assert!(!audit.to_string().contains("Never copy this body"));
+    response(cwd, &["pack", "--allow-drafts", "--require", id], 4);
+    response(cwd, &["get", id], 4);
+}
+
+#[test]
+fn scoped_init_in_a_nested_workspace_cites_the_repo_path_and_ignores_siblings() {
+    use super::git::{commit, git};
+    if std::process::Command::new("git")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        return;
+    }
+    let dir = tempdir().unwrap();
+    let repo = dir.path();
+    git(repo, &["init", "-q"]);
+    let cwd = repo.join("packages/my team");
+    write(
+        &cwd,
+        "openctx.toml",
+        "schema=1\n[[bundles]]\nalias='local'\nroot='.openctx/knowledge'\n",
+    );
+    fs::create_dir_all(cwd.join(".openctx/knowledge")).unwrap();
+    write(&cwd, "src/a.py", "def a(): pass");
+    write(&cwd, "tests/test_a.py", "def test_inside(): pass");
+    write(repo, "tests/test_a.py", "def test_outside(): pass");
+    commit(repo, "monorepo");
+    let result = ok(&cwd, &["init", "--path", "src/a.py"]);
+    let selected = result["collection"]["selected"].as_array().unwrap();
+    assert_eq!(selected.len(), 2);
+    assert_eq!(selected[1]["source"], "tests/test_a.py");
+    let id = selected[1]["id"].as_str().unwrap();
+    let draft = contents(
+        &cwd,
+        &format!(".openctx/knowledge/{}.md", id.trim_start_matches("local:")),
+    );
+    assert!(draft.contains("/packages/my%20team/tests/test_a.py"));
+    assert!(draft.contains("test_inside"));
+    assert!(!draft.contains("test_outside"));
+    assert!(ids(&ok(&cwd, &["pack", "--path", "src/a.py", "--allow-drafts"])).contains(&id));
 }
