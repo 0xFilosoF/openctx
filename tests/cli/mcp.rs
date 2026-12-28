@@ -292,3 +292,24 @@ fn pack_errors_explain_how_to_retry_without_echoing_arguments() {
     );
     c.finish();
 }
+
+#[test]
+fn managed_config_keeps_the_workspace_anchor_and_restart_boundary() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    ok(cwd, &["init", "--empty"]);
+    rule(cwd, "read", "x-openctx-paths: [src/**]\n", "Managed.");
+    let mut client = Client::start(cwd, LEGACY, &[]);
+    let call = json!({"paths":["src/a.rs"]});
+    assert_eq!(
+        client.call("openctx_pack", call.clone(), false)["items"][0]["id"],
+        "local:read"
+    );
+    write(
+        cwd,
+        ".openctx/config.toml",
+        "schema=1\n[[bundles]]\nalias='other'\nroot='.openctx/knowledge'\n",
+    );
+    assert_eq!(client.call("openctx_pack", call, true)["exit"], 6);
+    client.finish();
+}

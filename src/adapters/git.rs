@@ -1,6 +1,6 @@
 //! Convert a local commit comparison into path hints for a workspace.
 //!
-//! Git supplies only changed filenames. The knowledge snapshot always comes
+//! Comparisons use changed filenames. Initial setup can also inspect selected blobs. The knowledge snapshot always comes
 //! from the local filesystem, even when comparing two historical revisions.
 
 use {
@@ -293,5 +293,98 @@ impl History {
             self.changes.insert(commit.to_owned(), changes);
         }
         Ok(self.changes[commit].as_ref())
+    }
+}
+
+/// Bounded, local history for first setup. Diff names are hints only. Pin HEAD
+/// before reading the tree or walking commits so a branch switch cannot mix them.
+pub(crate) struct Evidence {
+    pub history: History,
+    pub shallow: bool,
+    pub truncated: bool,
+    pub commits: Vec<(String, Vec<String>)>,
+}
+
+impl Evidence {
+    pub fn read(root: &Path) -> Result<Self> {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let history = History::open(root, "HEAD", deadline)?;
+        let shallow = line(root, deadline, &["rev-parse", "--is-shallow-repository"])? == "true";
+        let bytes = execute(
+            root,
+            deadline,
+            &[
+                "log",
+                "--no-merges",
+                "--max-count=1001",
+                "--no-renames",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--ignore-submodules=all",
+                "--diff-filter=AM",
+                "--relative",
+                "--format=%x00%H",
+                "--name-only",
+                "-z",
+                &history.head,
+                "--",
+                ".",
+            ],
+        )?;
+        // A NUL before the hash separates records. Git adds one newline
+        // before the first path. Do not trim whitespace in real filenames.
+        let mut commits = Vec::new();
+        let mut fields = bytes.split(|&b| b == 0).peekable();
+        while let Some(marker) = fields.next() {
+            if !marker.is_empty() {
+                return Err(unavailable());
+            }
+            let Some(hash) = fields.next() else { break };
+            if hash.len() != history.head.len() || !hash.iter().all(u8::is_ascii_hexdigit) {
+                return Err(unavailable());
+            }
+            let mut names = Vec::new();
+            let mut first = true;
+            while fields.peek().is_some_and(|p| !p.is_empty()) {
+                let name = fields.next().expect("peeked path");
+                let name = if first {
+                    name.strip_prefix(b"\n").unwrap_or(name)
+                } else {
+                    name
+                };
+                first = false;
+                if let Ok(path) = std::str::from_utf8(name)
+                    && history.files.contains(path)
+                {
+                    names.push(path.to_owned());
+                }
+            }
+            commits.push((String::from_utf8_lossy(hash).into_owned(), names));
+        }
+        let truncated = commits.len() > 1000;
+        commits.truncate(1000);
+        Ok(Self {
+            history,
+            shallow,
+            truncated,
+            commits,
+        })
+    }
+
+    /// Read only a selected, tracked object at the pinned revision. No filters,
+    /// symlink following, checkout reads, repository scripts or remote lookups.
+    pub fn source(&self, path: &str) -> Result<Vec<u8>> {
+        if !self.history.files.contains(path) {
+            return Err(unavailable());
+        }
+        execute(
+            &self.history.root,
+            self.history.deadline,
+            &[
+                "cat-file",
+                "blob",
+                &format!("{}:./{path}", self.history.head),
+            ],
+        )
     }
 }

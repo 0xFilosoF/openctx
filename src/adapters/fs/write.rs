@@ -109,31 +109,6 @@ pub(crate) fn initial_config(root: &str) -> String {
     )
 }
 
-/// Plan or create the configuration and knowledge root. Reject conflicting configuration.
-pub(crate) fn init(cwd: &Path, root: &str, dry: bool) -> Result<Value> {
-    let dir = ambient(cwd)?;
-    let root = normalize_root(root)?;
-    let name = "openctx.toml";
-    let config = initial_config(&root);
-    let old = existing(&dir, name)?;
-    if old.as_deref().is_some_and(|s| s != config.as_bytes()) {
-        return Err(conflict());
-    }
-    let missing = inspect(&dir, &root)?.is_none();
-    if !dry {
-        if missing {
-            directory(&dir, &root, true)?;
-        }
-        if old.is_none() {
-            publish(&dir, name, config.as_bytes(), false, None)?;
-        }
-    }
-    Ok(
-        json!({"schema":"init.v1","action":"init","planned":dry,"changed":!dry&&(missing||old.is_none()),
-        "files":[{"path":name,"before":old.map(sha256),"after":sha256(config)},{"path":root}]}),
-    )
-}
-
 /// Compare installed bytes with the embedded Skills, given as directory and content.
 /// Check mode reports drift, and installation requires explicit replacement when the
 /// contents differ. Every file is inspected before the first write.

@@ -24,10 +24,10 @@ pub struct Workspace {
     pub(crate) semantic: crate::semantic::Store,
 }
 impl Workspace {
-    /// Find the nearest `openctx.toml` starting at `cwd` and index all its bundles.
+    /// Find the nearest openctx workspace starting at `cwd` and index all its bundles.
     ///
     /// Discovery includes the first ancestor containing a `.git` entry and stops
-    /// there. Bundle paths are relative to the configuration file's directory.
+    /// there. Bundle paths are relative to the workspace root.
     ///
     /// # Errors
     ///

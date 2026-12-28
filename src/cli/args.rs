@@ -26,22 +26,22 @@ pub(super) struct Cli {
     /// Resolve file arguments and discovery from DIR.
     #[arg(short = 'C', global = true, value_name = "DIR")]
     pub cwd: Option<PathBuf>,
-    /// Read a specific workspace configuration.
+    /// Use this workspace file instead of discovery. Excludes --bundle.
     #[arg(long, global = true, value_name = "FILE", conflicts_with = "bundle")]
     pub config: Option<PathBuf>,
-    /// Use a single local OKF root with default settings.
+    /// Read one OKF root with defaults, bypassing workspace policies.
     #[arg(long, global = true, value_name = "DIR")]
     pub bundle: Option<PathBuf>,
-    /// Emit JSON, or Markdown for pack and get.
+    /// Use json for reports or md for pack and get. Omit for mcp and skill print.
     #[arg(long, global = true, value_enum)]
     pub format: Option<Format>,
-    /// Freeze evaluation time at an RFC 3339 instant.
+    /// Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks.
     #[arg(long, global = true, value_name = "INSTANT")]
     pub as_of: Option<String>,
-    /// Print elapsed time and measured output size to stderr.
+    /// Print timing and size to stderr on success. Unavailable for mcp.
     #[arg(long, global = true)]
     pub stats: bool,
-    /// Disable terminal colors.
+    /// Disable color in help and argument errors.
     #[arg(long, global = true)]
     pub no_color: bool,
     #[command(subcommand)]
@@ -55,9 +55,12 @@ pub(super) enum Action {
     Add {
         #[arg(value_enum)]
         agent: Agent,
-        /// Select an existing relative knowledge directory on first setup.
+        /// Adopt an existing project directory in place and skip Git collection.
         #[arg(long, value_name = "DIR")]
         root: Option<String>,
+        /// Skip Git evidence on first setup. Existing files are preserved.
+        #[arg(long)]
+        empty: bool,
         /// Install the CLI route without MCP.
         #[arg(long)]
         no_mcp: bool,
@@ -72,6 +75,7 @@ pub(super) enum Action {
     Remove {
         #[arg(value_enum)]
         agent: Agent,
+        /// Show which owned settings would change without writing.
         #[arg(long)]
         dry_run: bool,
     },
@@ -82,10 +86,15 @@ pub(super) enum Action {
     },
     /// Inspect project configuration, managed entries and local lookup health.
     Status,
-    /// Create a workspace config and an empty knowledge directory.
+    /// Adopt an existing OKF bundle or prepare review drafts from local Git.
     Init {
-        #[arg(long, default_value = "knowledge", value_name = "DIR")]
-        root: String,
+        /// Select or create a relative OKF directory. Explicit roots skip collection.
+        #[arg(long, value_name = "DIR")]
+        root: Option<String>,
+        /// Skip Git evidence. Never clear an existing directory.
+        #[arg(long)]
+        empty: bool,
+        /// Preview the selected root, evidence and file changes without writing.
         #[arg(long)]
         dry_run: bool,
     },
@@ -113,6 +122,7 @@ pub(super) enum Action {
     /// Discover direct matches without graph expansion.
     Search {
         query: String,
+        /// Return at most this many direct matches. Must be positive.
         #[arg(long, default_value_t = 10)]
         limit: usize,
         /// Include retired and filtered records in this audit view.
@@ -134,6 +144,7 @@ pub(super) enum Action {
     Pack(Box<Pack>),
     /// Map changed files to affected rules and their inbound links.
     Impact {
+        /// Workspace-relative file, including its name. Repeat for more files.
         #[arg(long = "path", value_name = "FILE")]
         paths: Vec<String>,
         #[command(flatten)]
@@ -141,6 +152,7 @@ pub(super) enum Action {
     },
     /// Prepare a read-only review handoff for changed code and cited decisions.
     Propose {
+        /// Workspace-relative file, including its name. Repeat for more files.
         #[arg(long = "path", value_name = "FILE")]
         paths: Vec<String>,
         #[command(flatten)]
@@ -154,6 +166,7 @@ pub(super) enum Action {
         /// Read a proposal-evidence.v1 file, or - for stdin.
         #[arg(long, value_name = "FILE")]
         evidence: Option<PathBuf>,
+        /// Stop if the current knowledge snapshot differs from this digest.
         #[arg(long, value_name = "SHA256")]
         expect_snapshot: Option<String>,
     },
@@ -162,6 +175,7 @@ pub(super) enum Action {
         /// Compare the head against its merge base with this revision.
         #[arg(long, value_name = "REV")]
         base: String,
+        /// End revision for the comparison and ancestry checks.
         #[arg(long, value_name = "REV", default_value = "HEAD")]
         head: String,
         /// Repository identity to associate with this workspace.
@@ -170,6 +184,7 @@ pub(super) enum Action {
         /// Authorize an additional local checkout at its HEAD. Repeatable.
         #[arg(long = "repo", value_name = "NAME=DIR")]
         repos: Vec<String>,
+        /// Stop if the current knowledge snapshot differs from this digest.
         #[arg(long, value_name = "SHA256")]
         expect_snapshot: Option<String>,
         /// Fail on unresolved findings for matched policy roots and prerequisites.
@@ -183,12 +198,16 @@ pub(super) enum Action {
     },
     /// Measure retrieval and delivery on fixed JSONL cases.
     Eval {
+        /// Read labeled JSONL cases from a file or - for stdin.
         #[arg(long, value_name = "FILE")]
         cases: PathBuf,
+        /// Evaluate one strategy. Defaults to full. Excludes --compare.
         #[arg(long, value_enum, conflicts_with = "compare")]
         strategy: Option<Strategy>,
+        /// Run full and lexical on the same cases.
         #[arg(long)]
         compare: bool,
+        /// Enforce delivery thresholds and fail on regressions in comparison mode.
         #[arg(long)]
         gate: bool,
     },
@@ -210,8 +229,10 @@ pub(super) enum Skill {
     },
     /// Install all Skills in the chosen project directory.
     Install {
+        /// Choose the project directory convention used by the client.
         #[arg(long, value_enum)]
         target: Target,
+        /// Preview the Skill files without writing.
         #[arg(long)]
         dry_run: bool,
         /// Replace modified installations at the owned paths.
@@ -220,6 +241,7 @@ pub(super) enum Skill {
     },
     /// Compare installed bytes with this build.
     Check {
+        /// Choose the project directory convention used by the client.
         #[arg(long, value_enum)]
         target: Target,
     },
@@ -228,7 +250,7 @@ pub(super) enum Skill {
 /// Optional revisions for adding committed paths to a request.
 #[derive(Args, Default)]
 pub(super) struct Git {
-    /// Add paths changed since the merge base with this local revision.
+    /// Add committed changes from the merge base with this revision. Excludes working edits.
     #[arg(long, value_name = "REV")]
     pub base: Option<String>,
     /// End revision, defaulting to HEAD.
@@ -242,10 +264,13 @@ pub(super) struct Filter {
     /// Restrict selection to this bundle alias. Repeatable.
     #[arg(long, value_name = "ALIAS")]
     pub only: Vec<String>,
+    /// Set the query trust floor. Mandatory path policies can raise it.
     #[arg(long, value_enum)]
     pub min_trust: Option<Trust>,
+    /// Include draft concepts for review.
     #[arg(long)]
     pub allow_drafts: bool,
+    /// Include concepts past their freshness deadline.
     #[arg(long)]
     pub allow_stale: bool,
 }
@@ -283,7 +308,7 @@ pub(super) struct Hints {
     pub retrieval: Option<Retrieval>,
     #[command(flatten)]
     pub policy: Filter,
-    /// Workspace-relative changed file. Repeatable.
+    /// Exact workspace-relative file, such as src/send.rs. Repeat for more files.
     #[arg(long = "path", value_name = "FILE")]
     pub paths: Vec<String>,
     /// Boost relevant concepts for this role.
@@ -320,6 +345,7 @@ pub(super) struct Pack {
     /// Supply a request.v1 or request.v2 object. Use - for stdin.
     #[arg(long, value_name = "FILE")]
     pub request: Option<PathBuf>,
+    /// Task text for ranking. Use --task-file - for private text.
     #[arg(long, value_name = "TEXT", conflicts_with = "task_file")]
     pub task: Option<String>,
     /// Read up to 64 KiB of UTF-8 task text. Use - for stdin.
@@ -328,16 +354,19 @@ pub(super) struct Pack {
     /// Require a qualified ID and all of its prerequisites. Repeatable.
     #[arg(long = "require", value_name = "ID")]
     pub required: Vec<String>,
-    #[arg(long, value_name = "HEX")]
+    /// Require this snapshot digest, given as 64 lowercase hex digits.
+    #[arg(long, value_name = "SHA256")]
     pub expect_snapshot: Option<String>,
-    /// Maximum serialized bytes (512..1048576).
-    #[arg(long)]
+    /// Serialized byte limit including the final LF (512..1048576). Excludes token limits.
+    #[arg(long, conflicts_with_all = ["budget","tokenizer"])]
     pub max_bytes: Option<usize>,
-    /// Token limit (128..262144). Requires the tokenizer feature.
+    /// Token limit (128..262144). Supply --tokenizer cl100k_base and build with tokenizer.
     #[arg(long)]
     pub budget: Option<usize>,
+    /// Token counting profile for --budget. Only cl100k_base is supported.
     #[arg(long, value_name = "PROFILE")]
     pub tokenizer: Option<String>,
+    /// Maximum concepts in the packet (1..64), including prerequisites.
     #[arg(long)]
     pub max_items: Option<usize>,
     /// Use links from matching concepts, 0 or 1. A linked concept that matches

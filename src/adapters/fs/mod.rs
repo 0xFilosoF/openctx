@@ -21,7 +21,7 @@ use {
 pub(crate) use {
     snapshot::scan,
     transaction::Plan,
-    write::{init, initial_config, skill_files},
+    write::{initial_config, skill_files},
 };
 
 /// The directory anchoring relative paths and its validated configuration.
@@ -183,33 +183,74 @@ pub(crate) fn discover(
     let file = if let Some(path) = explicit {
         cwd.join(path)
     } else {
-        let (root, configured) = location(cwd)?;
-        if !configured {
-            return Err(Error::config(
-                "No openctx.toml found. Run openctx init or pass --bundle DIR.",
-            ));
-        }
-        root.join("openctx.toml")
+        let (root, name) = location(cwd)?;
+        root.join(name.ok_or_else(|| {
+            Error::config("No workspace found. Run openctx init or pass --bundle DIR.")
+        })?)
     };
-    let (parent, _) = parent_name(&file)?;
-    let config = Config::parse(&read_input(&file, MAX_BYTES)?)?;
+    let (parent, filename) = parent_name(&file)?;
+    // The managed config lives one level below the workspace. Its parent
+    // must be opened through the workspace handle, even for explicit --config.
+    let (root, text) = if file.ends_with(CONFIG) {
+        let root = parent.parent().ok_or_else(Error::outside)?;
+        let bytes = Plan::new(root)?
+            .read(CONFIG)?
+            .ok_or_else(|| Error::config("Missing .openctx/config.toml."))?;
+        (
+            root,
+            String::from_utf8(bytes).map_err(|_| Error::config("Use a UTF-8 configuration."))?,
+        )
+    } else {
+        (parent, read_input(&file, MAX_BYTES)?)
+    };
+    let mut config = Config::parse(&text)?;
+    config.origin = Some(
+        if file.ends_with(CONFIG) {
+            CONFIG
+        } else {
+            filename
+        }
+        .to_owned(),
+    );
     Ok(Project {
-        root: parent.to_owned(),
+        root: root.to_owned(),
         config,
     })
 }
 
+pub(crate) const CONFIG: &str = ".openctx/config.toml";
+pub(crate) const DEFAULT_ROOT: &str = ".openctx/knowledge";
+pub(crate) const LEGACY: &str = "openctx.toml";
+
+/// Do not silently select a different policy when a second config appears.
+pub(crate) fn config_name(root: &Path) -> Result<Option<&'static str>> {
+    let dir = ambient(root)?;
+    let legacy = metadata(&dir, LEGACY)?.is_some();
+    let managed = match write::inspect(&dir, ".openctx")? {
+        Some(sub) => metadata(&sub, "config.toml")?.is_some(),
+        None => false,
+    };
+    match (managed, legacy) {
+        (true, true) => Err(Error::config(
+            "Found both .openctx/config.toml and openctx.toml. Select one with --config or keep a single workspace configuration.",
+        )),
+        (true, false) => Ok(Some(CONFIG)),
+        (false, true) => Ok(Some(LEGACY)),
+        _ => Ok(None),
+    }
+}
+
 /// Prefer the nearest configuration. A Git entry (including a linked worktree)
 /// bounds discovery and anchors first setup when no configuration exists.
-pub(crate) fn location(cwd: &Path) -> Result<(PathBuf, bool)> {
+pub(crate) fn location(cwd: &Path) -> Result<(PathBuf, Option<&'static str>)> {
     for dir in cwd.ancestors() {
         let here = ambient(dir)?;
-        if metadata(&here, "openctx.toml")?.is_some() {
-            return Ok((dir.to_owned(), true));
+        if let Some(name) = config_name(dir)? {
+            return Ok((dir.to_owned(), Some(name)));
         }
         if metadata(&here, ".git")?.is_some() {
-            return Ok((dir.to_owned(), false));
+            return Ok((dir.to_owned(), None));
         }
     }
-    Ok((cwd.to_owned(), false))
+    Ok((cwd.to_owned(), None))
 }

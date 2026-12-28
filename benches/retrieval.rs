@@ -2,7 +2,15 @@
 use {
     openctx::Workspace,
     serde_json::{Value, json},
-    std::{fmt::Write, fs, hint::black_box, path::Path, process::Command, time::Instant},
+    std::{
+        fmt::Write,
+        fs,
+        hint::black_box,
+        io::{BufRead, BufReader, Write as _},
+        path::Path,
+        process::{Command, Stdio},
+        time::Instant,
+    },
 };
 
 const TASK: &str =
@@ -48,6 +56,59 @@ fn measure(mut query: impl FnMut() -> String, expected: &str) -> Value {
     micros.sort_unstable();
     json!({"median_us":(micros[14]+micros[15])/2,"p95_us":micros[28],"samples_us":micros})
 }
+/// Time one persistent client after initialization and a warm-up call.
+/// Include transport, JSON decoding and serialization of the canonical packet.
+fn mcp(root: &Path, expected: &str) -> Value {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_openctx"))
+        .current_dir(root)
+        .args(["mcp", "--as-of", CLOCK])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let mut id = 0;
+    let mut rpc = |input: &mut std::process::ChildStdin, method: &str, params: Value| {
+        id += 1;
+        let msg = json!({"jsonrpc":"2.0","id":id,"method":method,"params":params});
+        writeln!(input, "{msg}").unwrap();
+        let reply: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+        assert_eq!(reply["id"], id);
+        assert!(reply.get("error").is_none(), "{reply}");
+        reply
+    };
+    let ready = rpc(
+        &mut input,
+        "initialize",
+        json!({
+            "protocolVersion":"2025-11-25","capabilities":{},
+            "clientInfo":{"name":"benchmark","version":"1"}
+        }),
+    );
+    assert_eq!(ready["result"]["protocolVersion"], "2025-11-25");
+    writeln!(
+        input,
+        "{}",
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"})
+    )
+    .unwrap();
+    let mut query = || {
+        let reply = rpc(
+            &mut input,
+            "tools/call",
+            json!({"name":"openctx_pack","arguments":{"task":TASK}}),
+        );
+        assert_eq!(reply["result"]["isError"], false, "{reply}");
+        format!("{}\n", reply["result"]["structuredContent"])
+    };
+    assert_eq!(query(), expected);
+    let result = measure(query, expected);
+    drop(input);
+    assert!(child.wait().unwrap().success());
+    result
+}
+
 fn main() {
     let temp = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     generate(temp.path());
@@ -70,6 +131,7 @@ fn main() {
     let expected = process();
     assert!(expected.len() <= 16384);
     let warm = measure(process, &expected);
+    let mcp = mcp(temp.path(), &expected);
     let ws = Workspace::open(temp.path()).unwrap();
     let indexed = measure(|| ws.pack(&request).unwrap(), &expected);
     let peak = fs::read_to_string("/proc/self/status").ok().and_then(|s| {
@@ -82,6 +144,6 @@ fn main() {
     });
     println!(
         "{}",
-        json!({"warm":warm,"indexed":indexed,"limit_bytes":16384,"serialized_bytes":expected.len(),"concepts":N,"peak_index_kib":peak,"runs":RUNS})
+        json!({"warm":warm,"mcp":mcp,"indexed":indexed,"limit_bytes":16384,"serialized_bytes":expected.len(),"concepts":N,"peak_index_kib":peak,"runs":RUNS})
     );
 }

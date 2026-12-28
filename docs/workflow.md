@@ -42,7 +42,7 @@ For `type: code_file`, a relative `source_path` is a literal hint when
 `x-openctx-paths` is absent. See [ADR 0015](adr/0015-existing-okf.md).
 
 To require an existing concept without modifying its source, use the actual
-ID returned by search and append a policy to openctx.toml.
+ID returned by search and append a policy to `.openctx/config.toml` or the existing `openctx.toml`.
 
 ```toml
 [[policies]]
@@ -56,6 +56,45 @@ Check the configuration with `openctx check --strict`. Then run
 verify the required flag, full text and ID. A CLI `--bundle` override
 bypasses workspace policies. Omit it for this test.
 
+## First knowledge bundle
+
+```sh
+openctx init --dry-run --format json
+openctx init
+openctx status --format json
+openctx search Review --all-statuses
+```
+
+New projects use `.openctx/config.toml` and `.openctx/knowledge/`.
+`init` and the first `add` share discovery and collection. An unambiguous
+`knowledge/`, `.okf/knowledge/` or `.openctx/knowledge/` is adopted in place.
+Resolve multiple candidates or a nonstandard OKF index with `--root DIR`.
+`init --root DIR` can create the directory. `add --root DIR` needs an existing
+directory. Explicit roots and previously configured projects skip collection.
+`init --empty` and `add codex --empty` skip Git and preserve existing files.
+
+Collection pins local HEAD. The JSON report lists the revision, shallow
+and truncation flags, counts and selected IDs. Inspect each candidate with
+`openctx pack --allow-drafts --require ID` using its reported ID. For a test,
+check the assertion and implementation. For a decision, follow its references
+and look for later changes. Write one scoped rule with sources, have it reviewed
+and mark it stable once approved. Remove obsolete draft references during review.
+Ordinary requests exclude drafts. Without readable Git history the report can
+show `no_repository` or `unavailable`. A limit error aborts the transaction.
+See [ADR 0016](adr/0016-initial-evidence.md) for collection limits.
+
+### Upgrade from 0.2
+
+Existing `openctx.toml` workspaces continue to work. To adopt the new layout,
+move just the configuration to `.openctx/config.toml` in a reviewed change.
+Bundle paths still start at the project directory. If moving a bundle too,
+fix its root, references and CI paths, then refresh snapshot pins and caches.
+Automatic discovery fails if both configurations exist at the same level.
+For a one-off read use `--config FILE` to select one. Check `openctx version`
+in the agent environment and preview `add` again to update installed Skills.
+Previous binaries require the legacy location. Keep a copy outside the
+discovery path when testing rollback.
+
 ## Project setup
 
 ```sh
@@ -65,7 +104,7 @@ openctx remove codex --dry-run
 ```
 
 Run in a trusted checkout with the installed binary on PATH. The nearest
-`openctx.toml` wins. Otherwise setup starts at the first Git boundary,
+`.openctx/config.toml` or legacy `openctx.toml` wins. Otherwise setup starts at the first Git boundary,
 including a linked worktree, or the current directory outside Git.
 Choose an existing relative directory with `--root` when a nonstandard OKF
 index is detected. Setup leaves all Markdown in the bundle untouched. A
@@ -85,7 +124,12 @@ hooks. An existing compatible unowned entry is never removed. Exit 7 means
 setup found a conflicting entry. Review it before retrying. When upgrading
 from manually installed Skills, check the installed bytes as described below.
 
-`status` reports a verified local ID only after a successful read. A configured
+`status` reports a verified local ID only after a successful read.
+`executable_on_path` compares the first candidate in this process's PATH
+with the running file by canonical path. It never starts that candidate.
+A missing or different file is a reason to check `openctx version` inside
+the actual client environment. Shell aliases, executable permissions and
+client-specific search paths can change the outcome. A configured
 server or hook still needs a client trial. The local Skill byte check can be
 verified, missing or degraded. Disabled means an opt-out, unsupported means
 this adapter does not install that capability. The receipt in

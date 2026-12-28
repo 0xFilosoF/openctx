@@ -43,6 +43,18 @@ fn time() -> Value {
 fn code_ref() -> Value {
     nullable(pattern("^(?:[0-9a-f]{40}|[0-9a-f]{64})$"))
 }
+fn collection() -> Value {
+    nullable(object(
+        "state",
+        json!({
+            "state":choices("no_repository unavailable collected"),
+            "head":code_ref(),"shallow":bool_schema(),"truncated":bool_schema(),
+            "commits":number(),"candidates":number(),"reason":string(),
+            "selected":array(object("source id",json!({"source":string(),"id":id()}),true))
+        }),
+        false,
+    ))
+}
 fn array(items: Value) -> Value {
     json!({"type":"array","items":items})
 }
@@ -183,7 +195,7 @@ fn assets() -> Vec<(&'static str, Value)> {
               "changes":{"type":"object","additionalProperties":object("",json!({"create_directory":bool_schema(),"before":nullable(pattern(HASH)),"after":nullable(pattern(HASH))}),true)},
               "clients":{"type":"object","additionalProperties":object("state",json!({"state":choices("missing configured degraded"),
                 "capabilities":{"type":"object","additionalProperties":choices("missing configured verified degraded unsupported disabled")}}),true)},
-              "capabilities":array(choices("reader author mcp hooks")),"eligible_rules":number(),"verified_id":nullable(id()),
+              "capabilities":array(choices("reader author mcp hooks")),"executable_on_path":choices("same different missing unknown"),"eligible_rules":number(),"drafts":number(),"collection":collection(),"verified_id":nullable(id()),
               "preserved":array(string()),"next_action":string()}),
                 false,
             ),
@@ -268,7 +280,7 @@ fn assets() -> Vec<(&'static str, Value)> {
             schema(
                 "check",
                 "snapshot_id files_checked counts findings",
-                json!({"snapshot_id":pattern(HASH),"files_checked":number(),
+                json!({"snapshot_id":pattern(HASH),"files_checked":number(),"path_mapped":number(),
         "counts":object("errors warnings info concepts",json!({"errors":number(),"warnings":number(),"info":number(),"concepts":number()}),false),"findings":array(diagnostic()),"impact":impact()}),
                 false,
             ),
@@ -278,8 +290,18 @@ fn assets() -> Vec<(&'static str, Value)> {
     schemas.extend(wiki::assets());
     schemas.extend(review::assets());
     for name in ["skill", "init"] {
-        schemas.push((name,schema(name,"action planned changed files",json!({"action":choices("init install check"),"planned":bool_schema(),"changed":bool_schema(),
-            "files":array(object("path",json!({"path":string(),"before":nullable(pattern(HASH)),"after":pattern(HASH)}),false))}),false)));
+        let mut contract = schema(
+            name,
+            "action planned changed files",
+            json!({"action":choices("init install check"),"planned":bool_schema(),"changed":bool_schema(),
+            "files":array(object("path",json!({"path":string(),"before":nullable(pattern(HASH)),"after":pattern(HASH)}),false))}),
+            false,
+        );
+        if name == "init" {
+            contract["properties"]["collection"] = collection();
+            contract["properties"]["drafts"] = number();
+        }
+        schemas.push((name, contract));
     }
     schemas
 }

@@ -1,7 +1,7 @@
 ---
 name: openctx-workflow
 description: Select project rules for an engineering or planning task, answer a question from them, prepare scoped handoffs, or reconcile work across agent sessions. Use when work depends on project knowledge or crosses ownership boundaries. Skip routine edits unless a path policy applies. Use openctx-author to write or change rules.
-compatibility: A host with shell access to openctx 0.2 or a supplied openctx evidence packet.
+compatibility: A host with shell access to openctx 0.2 or newer, or a supplied openctx evidence packet.
 ---
 # Work from project evidence
 

@@ -14,7 +14,7 @@ Commands:
   remove   Remove unchanged owned entries and keep all project knowledge
   hook     Read one supported PreToolUse or PostToolUse event from stdin
   status   Inspect project configuration, managed entries and local lookup health
-  init     Create a workspace config and an empty knowledge directory
+  init     Adopt an existing OKF bundle or prepare review drafts from local Git
   mcp      Serve read-only tools over local MCP stdio. Use --as-of to pin a handoff
   version  Show binary, ranking, OKF pin and wire versions
   check    Report conformance, quality and policy findings
@@ -34,24 +34,24 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -76,36 +76,39 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --root <DIR>
-          Select an existing relative knowledge directory on first setup
+          Adopt an existing project directory in place and skip Git collection
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
+
+      --empty
+          Skip Git evidence on first setup. Existing files are preserved
+
+      --bundle <DIR>
+          Read one OKF root with defaults, bypassing workspace policies
 
       --no-mcp
           Install the CLI route without MCP
 
-      --bundle <DIR>
-          Use a single local OKF root with default settings
+      --format <FORMAT>
+          Use json for reports or md for pack and get. Omit for mcp and skill print
+
+          [possible values: md, json]
 
       --no-hooks
           Skip project hooks
 
+      --as-of <INSTANT>
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
+
       --dry-run
           Preview all changes without writing files
 
-      --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
-
-          [possible values: md, json]
-
-      --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
-
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -127,27 +130,27 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --dry-run
-
+          Show which owned settings would change without writing
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -169,24 +172,24 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -204,24 +207,24 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -230,7 +233,7 @@ Options:
 ## `openctx init`
 
 ```text
-Create a workspace config and an empty knowledge directory
+Adopt an existing OKF bundle or prepare review drafts from local Git
 
 Usage: openctx init [OPTIONS]
 
@@ -239,30 +242,33 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --root <DIR>
-          [default: knowledge]
+          Select or create a relative OKF directory. Explicit roots skip collection
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
-      --dry-run
-
+      --empty
+          Skip Git evidence. Never clear an existing directory
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
+
+      --dry-run
+          Preview the selected root, evidence and file changes without writing
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -285,24 +291,24 @@ Options:
           [possible values: unverified, machine-confirmed, human-reviewed]
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -320,24 +326,24 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -358,30 +364,30 @@ Options:
           Fail on warnings as well as errors
 
       --base <REV>
-          Add paths changed since the merge base with this local revision
+          Add committed changes from the merge base with this revision. Excludes working edits
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --head <REV>
           End revision, defaulting to HEAD
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -402,24 +408,24 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -440,24 +446,24 @@ Options:
           Absolute directory containing the pinned local E5 assets
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -479,16 +485,18 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --limit <LIMIT>
+          Return at most this many direct matches. Must be positive
+
           [default: 10]
 
       --all-statuses
           Include retired and filtered records in this audit view
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --retrieval <RETRIEVAL>
           Select a retrieval mode and use v2 output. The default keeps lexical v1 output
@@ -496,7 +504,7 @@ Options:
           [possible values: lexical, semantic, fallback]
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
@@ -504,25 +512,27 @@ Options:
           Restrict selection to this bundle alias. Repeatable
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --min-trust <MIN_TRUST>
+          Set the query trust floor. Mandatory path policies can raise it
+
           [possible values: unverified, machine-confirmed, human-reviewed]
 
       --allow-drafts
-
+          Include draft concepts for review
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --allow-stale
-
+          Include concepts past their freshness deadline
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
       --path <FILE>
-          Workspace-relative changed file. Repeatable
+          Exact workspace-relative file, such as src/send.rs. Repeat for more files
 
       --role <ROLE>
           Boost relevant concepts for this role
@@ -556,36 +566,38 @@ Options:
           Read the original record for audit
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --only <ALIAS>
           Restrict selection to this bundle alias. Repeatable
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --min-trust <MIN_TRUST>
+          Set the query trust floor. Mandatory path policies can raise it
+
           [possible values: unverified, machine-confirmed, human-reviewed]
 
       --allow-drafts
-
+          Include draft concepts for review
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --allow-stale
-
+          Include concepts past their freshness deadline
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -606,19 +618,19 @@ Options:
           Supply a request.v1 or request.v2 object. Use - for stdin
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --task <TEXT>
-
+          Task text for ranking. Use --task-file - for private text
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --task-file <FILE>
           Read up to 64 KiB of UTF-8 task text. Use - for stdin
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
@@ -626,28 +638,28 @@ Options:
           Require a qualified ID and all of its prerequisites. Repeatable
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
-      --expect-snapshot <HEX>
-
+      --expect-snapshot <SHA256>
+          Require this snapshot digest, given as 64 lowercase hex digits
 
       --max-bytes <MAX_BYTES>
-          Maximum serialized bytes (512..1048576)
+          Serialized byte limit including the final LF (512..1048576). Excludes token limits
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --budget <BUDGET>
-          Token limit (128..262144). Requires the tokenizer feature
+          Token limit (128..262144). Supply --tokenizer cl100k_base and build with tokenizer
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
       --tokenizer <PROFILE>
-
+          Token counting profile for --budget. Only cl100k_base is supported
 
       --max-items <MAX_ITEMS>
-
+          Maximum concepts in the packet (1..64), including prerequisites
 
       --link-depth <LINK_DEPTH>
           Use links from matching concepts, 0 or 1. A linked concept that matches nothing else is added only when it declares the requested role
@@ -664,16 +676,18 @@ Options:
           Restrict selection to this bundle alias. Repeatable
 
       --min-trust <MIN_TRUST>
+          Set the query trust floor. Mandatory path policies can raise it
+
           [possible values: unverified, machine-confirmed, human-reviewed]
 
       --allow-drafts
-
+          Include draft concepts for review
 
       --allow-stale
-
+          Include concepts past their freshness deadline
 
       --path <FILE>
-          Workspace-relative changed file. Repeatable
+          Exact workspace-relative file, such as src/send.rs. Repeat for more files
 
       --role <ROLE>
           Boost relevant concepts for this role
@@ -685,7 +699,7 @@ Options:
           Fail when no concepts match
 
       --base <REV>
-          Add paths changed since the merge base with this local revision
+          Add committed changes from the merge base with this revision. Excludes working edits
 
       --head <REV>
           End revision, defaulting to HEAD
@@ -706,33 +720,33 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --path <FILE>
-
+          Workspace-relative file, including its name. Repeat for more files
 
       --base <REV>
-          Add paths changed since the merge base with this local revision
+          Add committed changes from the merge base with this revision. Excludes working edits
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --head <REV>
           End revision, defaulting to HEAD
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -750,16 +764,16 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --path <FILE>
-
+          Workspace-relative file, including its name. Repeat for more files
 
       --base <REV>
-          Add paths changed since the merge base with this local revision
+          Add committed changes from the merge base with this revision. Excludes working edits
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --head <REV>
           End revision, defaulting to HEAD
@@ -768,12 +782,12 @@ Options:
           Pin the full code commit for a path-only handoff
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --rule <ID>
           Add a rule selected by the reviewer, including a drift finding
@@ -782,13 +796,13 @@ Options:
           Read a proposal-evidence.v1 file, or - for stdin
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --expect-snapshot <SHA256>
-
+          Stop if the current knowledge snapshot differs from this digest
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -809,13 +823,15 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --head <REV>
+          End revision for the comparison and ancestry checks
+
           [default: HEAD]
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --repository <NAME>
           Repository identity to associate with this workspace
@@ -823,7 +839,7 @@ Options:
           [default: workspace]
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
@@ -831,19 +847,19 @@ Options:
           Authorize an additional local checkout at its HEAD. Repeatable
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --expect-snapshot <SHA256>
-
+          Stop if the current knowledge snapshot differs from this digest
 
       --gate
           Fail on unresolved findings for matched policy roots and prerequisites
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -867,24 +883,24 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -907,36 +923,36 @@ Options:
           [default: docs/wiki.toml]
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --permissions <FILE>
           Host-approved audience grants. Omitting the file grants no access
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --expect-snapshot <SHA256>
-
+          Stop if the knowledge snapshot differs from this digest
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --page <PAGE>
-
+          Limit the report to this page and its requested locale
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --locale <LOCALE>
-
+          Locale of the selected page. Supply both flags together
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -959,36 +975,36 @@ Options:
           [default: docs/wiki.toml]
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --permissions <FILE>
           Host-approved audience grants. Omitting the file grants no access
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --expect-snapshot <SHA256>
-
+          Stop if the knowledge snapshot differs from this digest
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --page <PAGE>
-
+          Page ID from the editorial mapping
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --locale <LOCALE>
-
+          Locale listed for the page
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -1011,33 +1027,33 @@ Options:
           [default: docs/wiki.toml]
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --permissions <FILE>
           Host-approved audience grants. Omitting the file grants no access
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --expect-snapshot <SHA256>
-
+          Stop if the knowledge snapshot differs from this digest
 
       --draft <FILE>
-
+          Candidate wiki-draft.v1 input. Use - for stdin
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -1060,42 +1076,42 @@ Options:
           [default: docs/wiki.toml]
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --permissions <FILE>
           Host-approved audience grants. Omitting the file grants no access
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --expect-snapshot <SHA256>
-
+          Stop if the knowledge snapshot differs from this digest
 
       --base <FILE>
-
+          Last verified wiki baseline file. Use - for stdin
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --current <FILE>
-
+          Current destination state file. Use - for stdin
 
       --draft <FILE>
-
+          Candidate wiki-draft.v1 input. Use - for stdin
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --create
           Allow a new page only at an explicitly unoccupied destination
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -1113,36 +1129,38 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --cases <FILE>
-
+          Read labeled JSONL cases from a file or - for stdin
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --strategy <STRATEGY>
+          Evaluate one strategy. Defaults to full. Excludes --compare
+
           [possible values: full, lexical]
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --compare
-
+          Run full and lexical on the same cases
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --gate
-
+          Enforce delivery thresholds and fail on regressions in comparison mode
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -1165,24 +1183,24 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -1210,24 +1228,24 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help (see a summary with '-h')
@@ -1245,33 +1263,35 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --target <TARGET>
+          Choose the project directory convention used by the client
+
           [possible values: agents, claude]
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --dry-run
-
+          Preview the Skill files without writing
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --replace
           Replace modified installations at the owned paths
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
@@ -1289,27 +1309,29 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --target <TARGET>
+          Choose the project directory convention used by the client
+
           [possible values: agents, claude]
 
       --config <FILE>
-          Read a specific workspace configuration
+          Use this workspace file instead of discovery. Excludes --bundle
 
       --bundle <DIR>
-          Use a single local OKF root with default settings
+          Read one OKF root with defaults, bypassing workspace policies
 
       --format <FORMAT>
-          Emit JSON, or Markdown for pack and get
+          Use json for reports or md for pack and get. Omit for mcp and skill print
 
           [possible values: md, json]
 
       --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+          Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
       --stats
-          Print elapsed time and measured output size to stderr
+          Print timing and size to stderr on success. Unavailable for mcp
 
       --no-color
-          Disable terminal colors
+          Disable color in help and argument errors
 
   -h, --help
           Print help
