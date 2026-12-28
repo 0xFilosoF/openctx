@@ -115,6 +115,8 @@ For private task text, pass `--task-file -` and supply UTF-8 on stdin. The task 
 
 Discovery stops at the nearest `.openctx/config.toml` or legacy `openctx.toml`, up to and including the first Git boundary. Both layouts anchor paths at the project directory. Keep only one configuration per project. Use `--config FILE` for another workspace or `-C DIR` to change the starting directory. The [example configuration](examples/delivery/openctx.toml) shows every default. Repeat `[[bundles]]` for separate local roots with unique aliases. A missing root fails the command.
 
+See the [flag guide](https://github.com/0xFilosoF/openctx/blob/main/docs/cli-guide.md) for request overrides, working edits and command-specific exceptions.
+
 ## Selection and evidence
 
 - IDs combine the alias and the relative Markdown path without the final extension, such as `local:rules/retry`. A nonempty string `type` is enough to define a concept.

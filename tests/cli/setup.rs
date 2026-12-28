@@ -15,7 +15,7 @@ fn empty_connected_and_repeatable_setup() {
     assert_eq!(fs::read_dir(cwd).unwrap().count(), 0);
     let response = run(cwd, &["add", "codex"]).assert().success();
     let text = std::str::from_utf8(&response.get_output().stdout).unwrap();
-    assert!(text.contains("Connected · no project rules yet"));
+    assert!(text.contains("Configured · no project rules yet"));
     assert!(
         text.contains("status: draft") && text.contains("test") && text.contains("source lines")
     );
@@ -588,4 +588,26 @@ fn hidden_configuration_cannot_escape_through_a_link() {
         response(d.path(), args, 3);
     }
     assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn status_checks_path_without_running_another_executable() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    let probe = |path: &Path| {
+        let mut command = run(cwd, &["status", "--format", "json"]);
+        let result = command.env("PATH", path).assert().success();
+        let data: Value = serde_json::from_slice(&result.get_output().stdout).unwrap();
+        data["executable_on_path"].clone()
+    };
+    assert_eq!(probe(cwd), "missing");
+    assert_eq!(probe(binary().parent().unwrap()), "same");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        write(cwd, "openctx", "#!/bin/sh\necho unexpected > executed\n");
+        fs::set_permissions(cwd.join("openctx"), fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(probe(cwd), "different");
+        assert!(!cwd.join("executed").exists());
+    }
 }

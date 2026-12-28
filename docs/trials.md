@@ -16,10 +16,27 @@ Use the same inputs and deadlines for each arm. Pair by task, client and repetit
 | Arm | Additional input on top of preceding arm |
 | --- | --- |
 | A | Pre-solution code and the common safety controls |
-| B | Native instructions and path rules |
+| B | Native instructions, linked glossaries, decisions and project guidance |
 | C | Time-appropriate reviewed OKF via ordinary file access |
 | D | Configuration, CLI and Skills via `add AGENT --no-mcp --no-hooks` |
 | E | Enable MCP and first-action guidance via `add AGENT` in a fresh copy |
+
+## Native documentation control
+
+A short AGENTS.md can direct a client to GLOSSARY.md, per-domain glossaries,
+`docs/agents/` and `docs/adr/`. Include all reviewed link targets in
+`files.native`. Keep them available from B through E. Freeze the same facts
+and source revisions in C's OKF. Use the same task and hidden tests throughout.
+Record which documents were actually read before editing and whether the
+patch satisfied each requirement. Compare C against B for organization and
+D or E against C for delivery. Report an inline answer in AGENTS.md as a
+separate control for rule visibility.
+
+The [host regression test](../scripts/test_trials.py) exports a linked
+glossary and decision to B through E and follows the pointers with a scripted
+driver. It checks isolation and revision pinning. This does not measure a
+model's ability to find the links. The older scripted smoke table below
+uses the inline hint and counts OKF IDs only.
 
 ## Scripted baseline
 

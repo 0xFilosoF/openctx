@@ -1,5 +1,9 @@
 # openctx · Technical specification
 
+This document records the original design. For the 0.3.0 release candidate
+see [setup and migration](workflow.md#upgrade-from-02), the [CLI guide](cli-guide.md),
+[architecture decisions](adr/) and [measurements](evaluation.md).
+
 **Status** — Proposed for implementation · **Target** — 0.1.0 · **Specification revision** — 1.0 · **Date** — 22 December 2026
 
 **Distribution** — Cargo · **Language** — Rust 2024 · **Knowledge format** — OKF 0.3 · **Proposed license** — Apache-2.0

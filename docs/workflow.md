@@ -124,7 +124,12 @@ hooks. An existing compatible unowned entry is never removed. Exit 7 means
 setup found a conflicting entry. Review it before retrying. When upgrading
 from manually installed Skills, check the installed bytes as described below.
 
-`status` reports a verified local ID only after a successful read. A configured
+`status` reports a verified local ID only after a successful read.
+`executable_on_path` compares the first candidate in this process's PATH
+with the running file by canonical path. It never starts that candidate.
+A missing or different file is a reason to check `openctx version` inside
+the actual client environment. Shell aliases, executable permissions and
+client-specific search paths can change the outcome. A configured
 server or hook still needs a client trial. The local Skill byte check can be
 verified, missing or degraded. Disabled means an opt-out, unsupported means
 this adapter does not install that capability. The receipt in
