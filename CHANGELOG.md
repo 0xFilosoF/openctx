@@ -25,6 +25,7 @@
 
 ### Fixed
 
+- Cite the narrowest joint change for each pair of files and ignore broad code rewrites when collecting evidence. A later formatter run could mask the commit that added a regression test.
 - Preserve repository-relative source links for scoped setup inside a monorepo. Reject config paths as bundle roots and let authorized authors inspect the original draft under strict delivery limits.
 - Respect server and project trust requirements in draft guidance. Refer expired drafts to the owner.
 - Reject inconsistent first-pass counts and incomplete comparisons. Test both packaged Skills from an isolated archive build.

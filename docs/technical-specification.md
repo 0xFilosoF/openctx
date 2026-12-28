@@ -1,6 +1,6 @@
 # openctx · Technical specification
 
-This document records the original design. For the 0.3.0 release candidate
+This document records the original design. For the 0.3.0 release
 see [setup and migration](workflow.md#upgrade-from-02), the [CLI guide](cli-guide.md),
 [architecture decisions](adr/) and [measurements](evaluation.md).
 

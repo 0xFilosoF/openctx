@@ -69,3 +69,30 @@ ADR explicitly still succeeds with `--require-match`. Adding
 `--expect-policy` catches the lost coverage. See [the scope and limits of
 this assertion](adr/0020-expected-policy.md). This test exercises the CLI
 without a model. It cannot certify the implementation.
+
+## Does first setup find useful history?
+
+In a fresh full checkout of [pytest 8.4.2](https://github.com/pytest-dev/pytest/tree/bfae4224fd554d3d7f2c277a4cc092b6ec6af3ae)
+we tried a module missing from the first twelve references. To repeat the
+check in a disposable copy with 0.3.0 on PATH, run
+
+```sh
+openctx init --format json
+openctx init --path src/_pytest/cacheprovider.py --dry-run --format json
+openctx init --path src/_pytest/cacheprovider.py --format json
+openctx init --path src/_pytest/cacheprovider.py --format json
+```
+
+The bounded scan examined 1,000 commits. The scoped run added the module
+and `testing/test_cacheprovider.py`, preserved two existing records and
+added nothing on repeat. Inspect the test record with `get ID --original`
+as an authorized local reviewer. Its link should identify the
+[cache permissions fix](https://github.com/pytest-dev/pytest/commit/3a64c47f1f713fbc154d04960fe8382ecf94bdc4).
+An earlier build linked a later formatting change and added four extra
+test files. The [selection rule](adr/0019-scoped-collection.md) now uses
+the size of each joint change. Check the cited patch and subsequent history.
+This is one regression case. The smallest commit can still be incidental.
+
+The new records are drafts. No approved rule is available at this stage.
+A reviewer still needs to decide what behavior to require and for which
+paths. Ordinary delivery correctly stays empty in this checkout.
