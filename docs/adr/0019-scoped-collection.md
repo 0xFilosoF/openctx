@@ -37,7 +37,8 @@ The default target is `.openctx/knowledge`. Adding references to another
 store requires explicitly naming it. Block writes when the store would
 make drafts visible by default. Validate additions against workspace limits
 and stage all creates in the existing no-clobber transaction. A preview
-performs the same checks. First setup uses the same association filter. Repeat setup\nstill preserves prior selections. `add` continues to collect only on first setup.
+performs the same checks. First setup uses the same association filter.
+Repeat setup preserves prior selections. `add` continues to collect only on first setup.
 
 The CLI tests cover a full global sample, narrowly co-changed tests,
 untracked paths, preview, scoped repeats, aliases, limits, and review.

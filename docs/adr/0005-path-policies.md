@@ -27,6 +27,8 @@ additional `requirements` field is optional in the open packet.v1 contract.
 All bytes including explanations count toward the budget.
 
 Before adoption the delivery example returns an optional unverified rule.
+New workspaces put this policy in `.openctx/config.toml` and the rule in
+`.openctx/knowledge/rules/retry.md`. The 0.2 fixture keeps its original paths.
 Try `openctx -C fixtures/policy pack --path src/delivery/send.rs --explain`
 to observe exit 4. In a disposable copy replace `knowledge/rules/retry.md` with
 `reviewed.md` and repeat. The synthetic review now admits a complete mandatory

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0-rc.2 (Unreleased)
+## 0.3.0
 
 ### Added
 
@@ -13,6 +13,7 @@
 
 ### Changed
 
+- Both packaged examples now use `.openctx/config.toml` and `.openctx/knowledge/`. Moving the delivery bundle changes its citation paths and snapshot ID. The rule IDs stay the same.
 - Clarify flag scope in help. Explicit byte or token limits replace an inherited budget in the other unit. Reject simultaneous byte and token flags and `index build --as-of`.
 - Setup distinguishes a successful local lookup from client use and flags a missing or different executable on PATH.
 - Empty MCP lookups explain draft filtering when relevant. The reader and author Skills connect reviewed rules to independent behavior checks.
@@ -22,6 +23,14 @@
 - Require full delivery of every labelled mandatory concept in the evaluation gate.
 - `pack --expect-policy ID` lets CI reject a lookup if an expected workspace policy fails to match the supplied paths.
 - Compare paired, first-pass implementation outcomes with `scripts/trial_quality.py`. Delivery and resource measurements alone cannot qualify a result.
+
+### Fixed
+
+- Repeating `add` upgrades unmodified Skills installed by 0.2.0 when `.openctx/clients.json` confirms ownership. Preview with `openctx add claude --dry-run`. Edited files remain protected.
+- Cite the narrowest joint change for each pair of files and ignore broad code rewrites when collecting evidence. A later formatter run could mask the commit that added a regression test.
+- Preserve repository-relative source links for scoped setup inside a monorepo. Reject config paths as bundle roots and let authorized authors inspect the original draft under strict delivery limits.
+- Respect server and project trust requirements in draft guidance. Refer expired drafts to the owner.
+- Reject inconsistent first-pass counts and incomplete comparisons. Test both packaged Skills from an isolated archive build.
 
 ## 0.2.0
 

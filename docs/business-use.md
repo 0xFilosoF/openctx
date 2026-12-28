@@ -24,8 +24,19 @@ records the decision and an OKF rule cites its source. A glossary may be all
 a small team needs. A custom document checker can provide similar controls.
 Compare the cost of maintaining it with the cost of adding OpenCtx.
 
+## Start a new knowledge base
+
+Run `openctx init --empty` to curate the first decisions yourself.
+The [glossary example](../examples/glossary/) puts `GLOSSARY.md`,
+`adr/retry.md` and `adr/identity.md` under `.openctx/knowledge/`.
+Its [policy](../examples/glossary/.openctx/config.toml) in `.openctx/config.toml`
+requires `local:adr/retry` for edits under `src/outbound/`. The retry ADR
+requires the other two files. See the [delivery check](decision-checks.md#when-does-the-glossary-itself-reach-the-agent).
+
 ## Keep existing decisions in place
 
+If your team already maintains `docs/adr/`, use that folder as the bundle
+root. The ID for `docs/adr/retry.md` is then `local:retry`.
 Start with the ADR that already explains the incident. A folder of plain
 Markdown needs some preparation. OpenCtx skips files without a nonempty
 `type` in YAML frontmatter. Preserve the existing text. For example, add
@@ -56,7 +67,7 @@ require = ["local:retry"]
 ```sh
 openctx add claude --dry-run
 openctx add claude
-openctx pack --path src/outbound/send.py --format json --explain
+openctx pack --path src/outbound/send.py --expect-policy outbound --format json --explain
 ```
 
 Check `requirements.matches.outbound` and the full texts of `local:retry`
@@ -120,12 +131,13 @@ show that an agent obeys a rule or that the change saves money.
 
 ## Put one decision to work
 
-New workspaces use `.openctx/config.toml`. Existing `openctx.toml` files
-remain supported. Keep just one configuration.
+New workspaces default to `.openctx/config.toml` and `.openctx/knowledge/`.
+Existing `openctx.toml` files remain supported. Keep just one configuration.
 
 1. **Find evidence.** Preview `openctx init --dry-run --format json`. On a
    fresh project run `openctx init`, inspect the reported Git revision and
-   truncation, then use `openctx search Review --all-statuses`. Collection
+   truncation, then use `openctx init --path FILE` for a missed module.
+   Authorized local authors can inspect each draft with `openctx get ID --original`. Collection
    produces up to twelve draft references. A normal packet may still be empty.
    Use `init --empty` to curate from scratch. For [existing OKF](workflow.md#existing-okf)
    try `openctx --bundle DIR check --format json` and adopt it with
@@ -160,7 +172,7 @@ min_trust = "human-reviewed"
 ```sh
 openctx check --strict
 openctx pack --task 'Reduce latency' --path src/delivery/send.rs \
-  --max-bytes 8192 --format json --explain
+  --expect-policy delivery --max-bytes 8192 --format json --explain
 ```
 
 5. **Verify the handoff.** Stop on failure. For this change, expect the
@@ -172,9 +184,10 @@ openctx pack --task 'Reduce latency' --path src/delivery/send.rs \
    eligibility use the current time.
 6. **Verify the change.** In trusted CI check the actual diff against the
    intended policy. Use `pack --base REV --head HEAD` for committed changes.
-   Include uncommitted paths explicitly during development. Verify expected
-   matches even on exit 0. A missing path or removed policy can give an
-   empty success. A `--bundle` override bypasses workspace policies. Keep
+   Include uncommitted paths explicitly during development. Use
+   `--expect-policy delivery` for this worker. In a batch, one matching
+   path is enough. Check each destination separately after a move.
+   A `--bundle` override bypasses workspace policies. Keep
    review-only overrides out of this check. Test a retry after a failed
    send and assert both attempts use the persisted ID. Record exceptions,
    review time and rework. Retire obsolete decisions.

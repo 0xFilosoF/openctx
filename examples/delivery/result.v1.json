@@ -1,7 +1,7 @@
 {
   "schema": "result.v1",
   "task_id": "delivery-review-1",
-  "snapshot_id": "f6d05eeb3667c3f0682de374842bec7687da1d806ee58bc3382cd42744db3ef8",
+  "snapshot_id": "0f11ea81893a0f5a70ed5624f8e410c93d38bb71eb0279601ba8ebb7d8616d8e",
   "code_ref": null,
   "status": "blocked",
   "findings": ["The rule requires reuse of the original event ID."],

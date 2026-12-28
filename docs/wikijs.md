@@ -12,7 +12,7 @@ Read the source Markdown files when you build the copies. `openctx get` and `ope
 
 ## Set up the knowledge repository
 
-1. Keep the originals on `main` under `knowledge/`. Run `openctx --bundle knowledge check --strict` on every change and stop publication when it fails.
+1. Keep the originals on `main` under `.openctx/knowledge/` or the bundle root configured in `.openctx/config.toml`. Run `openctx check --strict` from the project root on every change and stop publication when it fails.
 2. After a merge into `main`, let a CI script build a clean `dist/wikijs/` directory. Include only the sections that the wiki readers may see and only `stable` rules, which is the default status. Skip `draft` and `deprecated` rules, `index.md` and `log.md`.
 3. Copy the title, description, tags and text of each rule. Add `editor: markdown`, because Wiki.js imports only files that declare an editor, and `published: true`. Point internal links to the wiki pages. With locale prefixes enabled, `dist/wikijs/en/rules/retry.md` looks like this.
 
@@ -30,11 +30,11 @@ Read the source Markdown files when you build the copies. `openctx get` and `ope
 5. In the Wiki.js [Git storage](https://github.com/requarks/wiki/blob/3.10.0/backend/modules/storage/git/definition.yml), select the `wiki` branch and the `Pull only` direction. Use a dedicated site and close direct editing of the published pages.
 6. The first sync does not import files that already exist in the branch. Run `Import Everything` once after it. The repository replaces colliding pages, which is another reason for a dedicated site.
 
-To change a published rule, open a pull request against `knowledge/`.
+To change a published rule, open a pull request for its source under `.openctx/knowledge/`. Substitute your configured root if you adopted an existing bundle.
 
 ## Verify
 
-- `git diff --exit-code HEAD -- knowledge/` succeeds after the build.
+- `git diff --exit-code HEAD -- .openctx/knowledge/` succeeds after the build.
 - The wiki shows the text with working links and without YAML or openctx report blocks.
 - After a rule becomes a `draft`, the next publication and sync remove its page. The original stays on `main`.
 

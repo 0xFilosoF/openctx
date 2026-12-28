@@ -1,9 +1,15 @@
 # Choosing CLI flags
 
 See the [generated reference](cli.md) for all commands, accepted values and
-defaults. This guide covers how options interact in 0.3.0-rc.2.
+defaults. This guide covers how options interact in 0.3.0.
 
 ## Setup and discovery
+
+In a new project `openctx init` or `openctx add claude` creates
+`.openctx/config.toml` and `.openctx/knowledge/`. Draft references go
+under `.openctx/knowledge/review/` when collected. `add` records ownership
+in `.openctx/clients.json`. Client settings remain in their native locations.
+Existing bundles keep their configured paths.
 
 | Goal | Command and options |
 | --- | --- |

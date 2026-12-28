@@ -1,0 +1,10 @@
+schema = 1
+
+[[bundles]]
+alias = "local"
+root = ".openctx/knowledge"
+
+[[policies]]
+id = "outbound"
+paths = ["src/outbound/**"]
+require = ["local:adr/retry"]

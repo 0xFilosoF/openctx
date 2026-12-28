@@ -2,7 +2,7 @@ schema = 1
 
 [[bundles]]
 alias = "local"
-root = "knowledge"
+root = ".openctx/knowledge"
 
 [selection]
 max_bytes = 16384

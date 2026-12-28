@@ -169,6 +169,14 @@ fn reconcile(
             }
         }
         if let Some(asset) = desired.get(path) {
+            if (previous.contains_key(path) || shared.contains_key(path))
+                && let (Some(bytes), Some(owner)) = (current.as_deref(), receipt.owned.get(path))
+                && asset.previous_skill(bytes, owner)
+            {
+                // Issue a new ownership digest. The plan still checks and
+                // retains the actual preimage for replacement and rollback.
+                current = None;
+            }
             let (after, owner) = asset
                 .install(current.as_deref())
                 .map_err(|e| e.details(json!({"path":path})))?;

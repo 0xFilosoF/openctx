@@ -63,7 +63,9 @@ Options:
 ## `openctx add`
 
 ```text
-Connect a project agent and check the first eligible rule
+Connect a project agent and check the first eligible rule.
+
+New projects use .openctx/config.toml and .openctx/knowledge/. The client keeps its own settings. OpenCtx records managed entries in .openctx/clients.json.
 
 Usage: openctx add [OPTIONS] <AGENT>
 
@@ -111,7 +113,7 @@ Options:
           Disable color in help and argument errors
 
   -h, --help
-          Print help
+          Print help (see a summary with '-h')
 ```
 
 ## `openctx remove`
@@ -233,7 +235,9 @@ Options:
 ## `openctx init`
 
 ```text
-Adopt an existing OKF bundle or prepare review drafts from local Git
+Adopt an existing OKF bundle or prepare review drafts from local Git.
+
+New projects use .openctx/config.toml and .openctx/knowledge/. Existing bundles stay in place. Use --empty to skip Git collection.
 
 Usage: openctx init [OPTIONS]
 
@@ -274,7 +278,7 @@ Options:
           Disable color in help and argument errors
 
   -h, --help
-          Print help
+          Print help (see a summary with '-h')
 ```
 
 ## `openctx mcp`

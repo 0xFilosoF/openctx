@@ -32,11 +32,17 @@ fn all_published_objects_are_valid() {
         }
     };
     let base = Path::new("examples/delivery");
+    let packet: Value = serde_json::from_str(include_str!("golden/delivery.json")).unwrap();
     for name in ["handoff", "request", "packet", "result"] {
         let mut v: Value =
             serde_json::from_slice(&fs::read(base.join(format!("{name}.v1.json"))).unwrap())
                 .unwrap();
         check(&v);
+        match name {
+            "packet" => assert_eq!(v, packet),
+            "handoff" | "result" => assert_eq!(v["snapshot_id"], packet["snapshot_id"]),
+            _ => {}
+        }
         v["unexpected"] = json!(true);
         assert_eq!(
             schemas[&format!("{name}.v1")].is_valid(&v),

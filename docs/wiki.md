@@ -4,6 +4,10 @@ Use a single publisher per locale and destination. Keep the [pull-only mirror](w
 
 ## Build a brief
 
+New projects keep source rules in `.openctx/knowledge/` and select that root
+in `.openctx/config.toml`. The fixture below reads its existing `knowledge/`
+directory in place. Keep the wiki mapping and grants outside the bundle.
+
 Start with the [synthetic mapping](../fixtures/wiki/docs/wiki.toml), [publisher grants](../fixtures/wiki/permissions.toml) and two reviewed OKF rules. The example grants are public test data. In CI supply approved grants from the host, independent of changes to the editorial mapping.
 
 ```sh
