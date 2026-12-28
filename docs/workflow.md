@@ -118,7 +118,7 @@ identify an observable regression test. Write a separate Rule draft and run
 confirm the rule is present in full, then test the implementation.
 `eligible_rules` is the workspace lookup count. It cannot certify coverage
 of a particular file. A null count means the workspace needs diagnosis.
-See [ADR 0017](adr/0017-scoped-collection.md) for limits and rollback.
+See [ADR 0019](adr/0019-scoped-collection.md) for limits and rollback.
 
 ### Upgrade from 0.2
 

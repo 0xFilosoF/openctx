@@ -1,4 +1,4 @@
-# 0017 · Collect evidence for named files
+# 0019 · Collect evidence for named files
 
 A repository-wide sample can fill all twelve slots with unrelated decisions.
 Keep the bounded [first setup](0016-initial-evidence.md) and give a maintainer
