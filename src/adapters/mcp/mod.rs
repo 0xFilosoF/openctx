@@ -74,6 +74,8 @@ impl Binding {
             return Err(changed());
         }
         req.verify(&workspace.index.snapshot)?;
+        // A standalone CLI preview does not inherit the MCP trust floor.
+        let requires_confirmation = req.policy.min_trust > Trust::Unverified;
         let result = match op {
             Operation::Pack => {
                 let packet = workspace.deliver(&req, false, false)?;
@@ -87,7 +89,15 @@ impl Binding {
                     && let Ok((target, _)) = retrieval::redirect(index, i)
                     && retrieval::exclusion(&index.docs[target], &req) == Some("draft")
                 {
-                    error.message = tools::DRAFT_HINT.into();
+                    let doc = &index.docs[target];
+                    error.message = if requires_confirmation
+                        || matches!(doc.freshness(req.as_of), "stale" | "malformed")
+                    {
+                        tools::OWNER_HINT
+                    } else {
+                        tools::DRAFT_HINT
+                    }
+                    .into();
                 }
                 error
             })?,
@@ -136,7 +146,11 @@ impl Binding {
                     && workspace.index.docs.iter().all(|d| d.status == "draft")));
         let mut reply = CallToolResult::structured(result);
         if guide {
-            let hint = ContentBlock::text(tools::EMPTY_HINT);
+            let hint = ContentBlock::text(if requires_confirmation {
+                tools::OWNER_HINT
+            } else {
+                tools::EMPTY_HINT
+            });
             if size + json_line(&hint).len() <= MAX_RESULT {
                 reply.content.push(hint);
             }

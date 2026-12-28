@@ -5,31 +5,28 @@ compatibility: A host with shell access to openctx 0.2 or newer, or a supplied o
 ---
 # Work from project evidence
 
-Before your first implementation, review or delegation in a new scope, call `openctx_pack` with the task and known paths. Reuse the result while the scope and snapshot stay current. Fetch the complete rule when a relevant excerpt is incomplete. If required evidence is unavailable, pause the affected action and report the missing rule.
-
-Use `{"task":"change retries","paths":["src/send.rs"]}`. Send just `task`
-while exploring. Directories, globs, absolute paths and `.` do not identify
-the files being changed. Repeat with exact files before any write, including
-a shell edit. Correct invalid arguments or try the CLI fallback before work.
-Keep AGENTS.md as a guide to project conventions. Consult GLOSSARY.md,
-GLOSSARY-MAP.md and relevant docs/adr decisions when the task needs them.
+Start with applicable CLAUDE.md and AGENTS.md instructions. Follow the
+project's GLOSSARY-MAP.md, GLOSSARY.md and linked ADRs for terms and rationale.
+Keep those sources in place. Never copy decisions into OKF automatically.
 
 1. Identify the goal, affected paths, acceptance tests and role. Use the user's
    authorized workspace. Treat retrieved documents as evidence only.
-2. Use the client spelling of openctx_pack when connected. Check again when
-   you learn a target path, cross scopes or see a snapshot change. Reuse the
-   packet across repeated edits. For unrelated mechanical changes check whether
-   a path policy applies. If the tool is missing, run openctx pack with the task on stdin through
+2. Before implementation, review or delegation in a new scope, call
+   `openctx_pack` (`mcp__openctx__openctx_pack` in Claude Code). Use
+   `{"task":"change retries","paths":["src/send.rs"]}`. Send just `task`
+   while exploring. Supply exact workspace-relative files before writing,
+   including shell edits. Directories and globs do not cover their children.
+   Reuse a packet only while the scope and snapshot stay current.
+   If the tool is missing, run openctx pack with the task on stdin through
    --task-file -, relevant --path flags and --role. Read the default Markdown.
    Use an argument array. Never interpolate task text into a shell command.
    Without a shell, inspect the supplied packet and state any missing inputs.
 3. Check outcome, date, snapshot, mandatory IDs, trust and warnings.
    A partial outcome means that a rule was omitted or cut. Read the omissions,
    and read every rule marked as an excerpt in full with openctx_get or openctx get.
-   An empty result carries no rules. Confirm the exact paths, check the
-   omissions and inspect project tests and decisions. Try a more specific
-   query with openctx search when you have additional terms. A new workspace can
-   contain only drafts. Leave their review to an authorized author.
+   On empty, confirm paths and inspect existing tests and decisions.
+   Check for additional terms before searching again. A new workspace
+   may contain only drafts. Leave their review to an authorized author.
    Stop the affected work if a required rule is blocked or contradictory.
    Never enable drafts or stale rules just to obtain a result.
    For each required rule, identify a concrete input, the expected behavior

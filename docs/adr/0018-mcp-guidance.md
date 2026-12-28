@@ -19,10 +19,12 @@ A client that reads only structured data can follow the reader Skill.
 For an explicit get blocked by draft status, keep exit 4 and `NO_MATCH`
 and suggest an authorized local preview in the error message. Resolve
 replacements and check the same exclusion reason used by the workspace.
-Keep trust and expiry errors distinct. Mandatory groups still fail when
-unavailable. The host controls selection defaults, and callers cannot
-relax them through tool arguments. A command printed in a hint grants
-no access. The owner still reviews the proposed behavior and its sources.
+A separate CLI process does not inherit the server's trust floor. When
+the server or workspace requires confirmation, both hints refer callers
+to the owner and omit audit commands. A get for a draft with an expired
+or malformed deadline also refers to the owner. Mandatory groups still
+fail when unavailable. The host controls selection defaults. Tool
+arguments cannot relax them.
 
 Adding an audit flag for every MCP caller would expand access. Attaching
 guidance inside a packet would change the CLI comparison and budget.

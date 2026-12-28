@@ -5,19 +5,19 @@ compatibility: A host with shell access to openctx 0.3 and write access to the b
 ---
 # Write project rules
 
-For a first rule, inspect available tests, the README and decision records.
-Cite the test name and lines for one required behavior. Explain it in one
-sentence and identify the narrowest affected path. Check for an existing rule
-before proposing one draft. Flag uncertainty. Without evidence ask the team
-which behavior to protect. Never invent examples inside a real bundle.
+Start with applicable CLAUDE.md and AGENTS.md instructions. Follow the
+project's GLOSSARY.md and linked ADRs. Cite existing decisions in place.
+Never copy them into OKF automatically. For a first rule, cite the test name and
+lines for one required behavior and identify the narrowest affected path.
+Ask the team about missing evidence. Never invent examples in a real bundle.
 
 1. Find bundle roots in .openctx/config.toml or the legacy openctx.toml.
    Inspect Evidence drafts against the cited revision before proposing rules.
    If the configuration is missing, preview openctx add with the intended
-   agent and --dry-run and ask before running it. Use the authorized local
-   CLI to find an existing rule with `openctx search TERM --all-statuses`.
-   Revise the existing rule on a review branch. For collected source
-   references, try `openctx search Review --all-statuses`.
+   agent and --dry-run and ask before running it. With local audit
+   permission, use `openctx search TERM --all-statuses`. Use Review as
+   the term for collected references. If a rule exists, revise it on a
+   review branch.
 2. Write one rule per Markdown file. Avoid the reserved names index.md and log.md.
 
    ```markdown
@@ -57,9 +57,10 @@ which behavior to protect. Never invent examples inside a real bundle.
    openctx_get NO_MATCH for a draft is expected under the default policy.
    Run `openctx check --strict` locally. Fix draft errors and report
    unresolved findings.
-   Preview with `openctx pack --allow-drafts --require ID` using the actual
-   qualified ID. Trust, expiry and dependency checks still apply. Report a
-   blocked preview to the owner. Never lower trust or self-approve.
+   For an authorized draft review, preview the qualified ID with
+   `openctx pack --allow-drafts --require ID`. A separate CLI process
+   does not inherit the MCP trust floor. Respect host restrictions and
+   refer blocked previews to the owner. Never lower trust or self-approve.
    After approval repeat `openctx pack --path FILE --format json` using an
    affected code file and ordinary policy. Verify the expected ID and full
    text without forcing inclusion. Run openctx impact with --path set to
@@ -81,7 +82,5 @@ which behavior to protect. Never invent examples inside a real bundle.
   a cited reason. Stop on changed inputs. Never copy session transcripts.
 - On a separate review branch create a draft at a free ID. Keep the existing
   stable file intact until approval. Preserve unknown fields when amending.
-  Remove old verification from changed claims. Confirm the proposed draft
-  using --allow-drafts and --require, then repeat strict checks and the
-  targeted pack with ordinary policy after approval. Keep the patch private
-  until authorized. Never publish or approve it yourself.
+  Remove old verification from changed claims. Follow the checks in step 6.
+  Keep the patch private until authorized. Never publish or approve it yourself.

@@ -447,3 +447,61 @@ fn draft_hints_follow_host_defaults_and_omissions() {
     assert!(!denied.to_string().contains("--allow-drafts"));
     c.finish();
 }
+
+#[test]
+fn draft_guidance_preserves_server_and_project_review_requirements() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(
+        cwd,
+        "wip",
+        "status: draft\nx-openctx-paths: [src/send.rs]\n",
+        "Unapproved.",
+    );
+    for server_floor in [true, false] {
+        let options: &[&str] = if server_floor {
+            &["--min-trust", "human-reviewed"]
+        } else {
+            let config = fs::read_to_string(cwd.join("openctx.toml")).unwrap();
+            write(
+                cwd,
+                "openctx.toml",
+                &format!("{config}\n[selection]\nmin_trust='machine-confirmed'\n"),
+            );
+            &[]
+        };
+        let mut c = Client::start(cwd, LEGACY, options);
+        let empty = c.rpc(
+            "tools/call",
+            json!({"name":"openctx_pack","arguments":{"paths":["src/send.rs"]}}),
+        );
+        assert_eq!(empty["structuredContent"]["outcome"], "empty");
+        let denied = c.call("openctx_get", json!({"id":"local:wip"}), true);
+        assert_eq!(denied["code"], "NO_MATCH");
+        for hint in [&empty["content"][1]["text"], &denied["message"]] {
+            let text = hint.as_str().unwrap();
+            assert!(text.contains("owner"), "{text}");
+            assert!(!text.contains("--all-statuses") && !text.contains("--allow-drafts"));
+            assert!(!text.contains("Unapproved."));
+        }
+        c.finish();
+    }
+}
+
+#[test]
+fn a_draft_at_its_deadline_needs_review_before_preview() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(
+        cwd,
+        "wip",
+        "status: draft\nstale_after: '2026-12-01'\n",
+        "Unapproved.",
+    );
+    let mut c = Client::start(cwd, MODERN, &["--as-of", CLOCK]);
+    let denied = c.call("openctx_get", json!({"id":"local:wip"}), true);
+    assert_eq!(denied["code"], "NO_MATCH");
+    assert!(!denied.to_string().contains("--allow-drafts"));
+    assert!(denied["message"].as_str().unwrap().contains("owner"));
+    c.finish();
+}
