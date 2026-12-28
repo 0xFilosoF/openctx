@@ -188,6 +188,13 @@ Stop the affected action when a mandatory group fails. A coordinator checks
 the returned IDs and sends the same snapshot, evaluation time, required IDs
 and separate code revision to each delegate. Use independent tests for compliance.
 
+An empty MCP lookup can occur when the project only has draft references.
+Check the paths, omissions, current code and tests. The [MCP guidance](adr/0018-mcp-guidance.md)
+can direct authorized authors to review drafts with the local CLI. The
+server provides no write or audit tools. After review check normal delivery
+by path. For each required rule record its ID, an acceptance check and the
+observed result, including any behavior that remains untested.
+
 Supported edit events trigger a fallback check of the actual target paths.
 A current post-tool receipt suppresses duplicate delivery. Without one the
 hook evaluates a path-only pack locally. For Codex, or a required group in

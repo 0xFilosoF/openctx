@@ -12,7 +12,11 @@ pub(super) const MAX_RESULT: usize = 256 << 10;
 const MAX_INPUTS: usize = 128;
 const MAX_HITS: usize = 50;
 
-pub(super) const INSTRUCTIONS: &str = r#"Before implementation, review or delegation call openctx_pack, for example {"task":"change retries","paths":["src/send.rs"]}. If files are unknown, send task alone. Repeat with exact workspace-relative file paths before editing, including shell writes. Directories do not cover their children. Reuse only within the same scope and snapshot. Read excerpts in full. Resolve errors before proceeding. Pause the affected action if required evidence is unavailable."#;
+pub(super) const INSTRUCTIONS: &str = r#"Before implementation, review or delegation call openctx_pack, for example {"task":"change retries","paths":["src/send.rs"]}. If files are unknown, send task alone. Repeat with exact workspace-relative file paths before editing, including shell writes. Directories do not cover their children. Reuse only within the same scope and snapshot. Read excerpts in full. On empty check paths, omissions and tests. Drafts are excluded by default. Turn each required rule into a behavior check and report the result. Resolve errors before proceeding. Pause the affected action if required evidence is unavailable."#;
+
+pub(super) const EMPTY_HINT: &str = "Drafts are excluded. Follow the project glossary, linked decisions and tests. For draft review only, authorized local authors can use openctx search TERM --all-statuses.";
+pub(super) const DRAFT_HINT: &str = "Draft excluded. Authorized local authors can run openctx check --strict and try openctx pack --allow-drafts --require ID for review. Recheck ordinary delivery after approval.";
+pub(super) const OWNER_HINT: &str = "Drafts are excluded. Consult linked decisions and tests. If a rule is needed, ask the owner to check sources, trust and expiry.";
 
 /// Each tool has one strict, bounded input schema. The CLI resolver checks the
 /// remaining semantics (e.g. paths, qualified names and incompatible budgets).

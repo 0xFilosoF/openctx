@@ -313,3 +313,195 @@ fn managed_config_keeps_the_workspace_anchor_and_restart_boundary() {
     assert_eq!(client.call("openctx_pack", call, true)["exit"], 6);
     client.finish();
 }
+
+#[test]
+fn empty_draft_guidance_preserves_cli_evidence_and_respects_review() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    ok(cwd, &["init", "--empty"]);
+    let fields = "title: Confidential\nx-openctx-paths: [src/send.rs]\n";
+    rule(
+        cwd,
+        "private",
+        &format!("status: draft\n{fields}"),
+        "Internal text.",
+    );
+    for version in [MODERN, LEGACY] {
+        let mut c = Client::start(cwd, version, &["--as-of", CLOCK]);
+        for (name, args, cli) in [
+            (
+                "openctx_pack",
+                json!({"paths":["src/send.rs"]}),
+                vec!["pack", "--path", "src/send.rs"],
+            ),
+            (
+                "openctx_search",
+                json!({"query":"unrelated"}),
+                vec!["search", "unrelated"],
+            ),
+        ] {
+            let v = c.rpc("tools/call", json!({"name":name,"arguments":args}));
+            let expected = ok(cwd, &[&cli[..], &["--as-of", CLOCK]].concat());
+            assert_eq!(v["isError"], false);
+            assert_eq!(v["structuredContent"], expected);
+            assert_eq!(v["content"][0]["text"], expected.to_string());
+            assert_eq!(expected["outcome"], "empty");
+            let hint = v["content"][1]["text"].as_str().unwrap();
+            assert!(hint.contains("openctx search TERM --all-statuses"));
+            for hidden in ["Confidential", "Internal text", "private", "unrelated"] {
+                assert!(!v.to_string().contains(hidden));
+            }
+        }
+        let hidden = c.call("openctx_get", json!({"id":"local:private"}), true);
+        assert_eq!(hidden["code"], "NO_MATCH");
+        assert_eq!(hidden["exit"], 4);
+        let message = hidden["message"].as_str().unwrap();
+        assert!(message.contains("openctx pack --allow-drafts --require ID"));
+        assert!(!message.contains("Internal text"));
+        let required = c.call("openctx_pack", json!({"required":["local:private"]}), true);
+        assert_eq!(required["code"], "REQUIRED_UNAVAILABLE");
+        c.finish();
+    }
+
+    ok(cwd, &["check", "--strict"]);
+    let audit = ok(
+        cwd,
+        &["pack", "--allow-drafts", "--require", "local:private"],
+    );
+    assert_eq!(audit["items"][0]["text"], "Internal text.");
+    let mut c = Client::start(cwd, MODERN, &[]);
+    c.call("openctx_get", json!({"id":"local:private"}), true);
+    rule(cwd, "private", fields, "Reviewed behavior.");
+    let response = c.rpc(
+        "tools/call",
+        json!({"name":"openctx_pack","arguments":{"paths":["src/send.rs"]}}),
+    );
+    assert_eq!(response["content"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        response["structuredContent"]["items"][0]["text"],
+        "Reviewed behavior."
+    );
+    c.finish();
+}
+
+#[test]
+fn draft_hints_follow_host_defaults_and_omissions() {
+    let dir = project();
+    let cwd = dir.path();
+    let args = json!({"name":"openctx_pack","arguments":{"paths":["src/send.rs"]}});
+    let mut c = Client::start(cwd, LEGACY, &[]);
+    assert_eq!(
+        c.rpc("tools/call", args.clone())["content"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    rule(cwd, "other", "", "Other.");
+    rule(
+        cwd,
+        "wip",
+        "status: draft\nx-openctx-paths: [src/send.rs]\n",
+        "Proposed.",
+    );
+    let matched = c.rpc("tools/call", args.clone());
+    assert_eq!(matched["structuredContent"]["omitted"]["draft"], 1);
+    assert_eq!(matched["content"].as_array().unwrap().len(), 2);
+    let unrelated = c.rpc(
+        "tools/call",
+        json!({"name":"openctx_search","arguments":{"query":"unrelated"}}),
+    );
+    assert_eq!(unrelated["content"].as_array().unwrap().len(), 1);
+    rule(
+        cwd,
+        "old",
+        "status: deprecated\nsuperseded_by: /wip.md\n",
+        "Old.",
+    );
+    let redirected = c.call("openctx_get", json!({"id":"local:old"}), true);
+    assert!(
+        redirected["message"]
+            .as_str()
+            .unwrap()
+            .contains("--allow-drafts")
+    );
+    assert!(!redirected.to_string().contains("wip"));
+    rule(cwd, "expired", "stale_after: '2020-01-01'\n", "Expired.");
+    let expired = c.call("openctx_get", json!({"id":"local:expired"}), true);
+    assert!(expired["message"].as_str().unwrap().contains("stale"));
+    assert!(!expired.to_string().contains("--allow-drafts"));
+    c.finish();
+
+    let config = fs::read_to_string(cwd.join("openctx.toml")).unwrap();
+    write(
+        cwd,
+        "openctx.toml",
+        &format!("{config}\n[selection]\nallow_drafts=true\nmin_trust='human-reviewed'\n"),
+    );
+    let mut c = Client::start(cwd, LEGACY, &[]);
+    let blocked = c.rpc("tools/call", args);
+    assert_eq!(blocked["structuredContent"]["outcome"], "empty");
+    assert_eq!(blocked["content"].as_array().unwrap().len(), 1);
+    let denied = c.call("openctx_get", json!({"id":"local:wip"}), true);
+    assert!(denied["message"].as_str().unwrap().contains("trust"));
+    assert!(!denied.to_string().contains("--allow-drafts"));
+    c.finish();
+}
+
+#[test]
+fn draft_guidance_preserves_server_and_project_review_requirements() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(
+        cwd,
+        "wip",
+        "status: draft\nx-openctx-paths: [src/send.rs]\n",
+        "Unapproved.",
+    );
+    for server_floor in [true, false] {
+        let options: &[&str] = if server_floor {
+            &["--min-trust", "human-reviewed"]
+        } else {
+            let config = fs::read_to_string(cwd.join("openctx.toml")).unwrap();
+            write(
+                cwd,
+                "openctx.toml",
+                &format!("{config}\n[selection]\nmin_trust='machine-confirmed'\n"),
+            );
+            &[]
+        };
+        let mut c = Client::start(cwd, LEGACY, options);
+        let empty = c.rpc(
+            "tools/call",
+            json!({"name":"openctx_pack","arguments":{"paths":["src/send.rs"]}}),
+        );
+        assert_eq!(empty["structuredContent"]["outcome"], "empty");
+        let denied = c.call("openctx_get", json!({"id":"local:wip"}), true);
+        assert_eq!(denied["code"], "NO_MATCH");
+        for hint in [&empty["content"][1]["text"], &denied["message"]] {
+            let text = hint.as_str().unwrap();
+            assert!(text.contains("owner"), "{text}");
+            assert!(!text.contains("--all-statuses") && !text.contains("--allow-drafts"));
+            assert!(!text.contains("Unapproved."));
+        }
+        c.finish();
+    }
+}
+
+#[test]
+fn a_draft_at_its_deadline_needs_review_before_preview() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(
+        cwd,
+        "wip",
+        "status: draft\nstale_after: '2026-12-01'\n",
+        "Unapproved.",
+    );
+    let mut c = Client::start(cwd, MODERN, &["--as-of", CLOCK]);
+    let denied = c.call("openctx_get", json!({"id":"local:wip"}), true);
+    assert_eq!(denied["code"], "NO_MATCH");
+    assert!(!denied.to_string().contains("--allow-drafts"));
+    assert!(denied["message"].as_str().unwrap().contains("owner"));
+    c.finish();
+}
