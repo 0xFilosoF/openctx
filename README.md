@@ -4,6 +4,8 @@ Task-scoped context selection for OKF bundles in Rust
 
 Give `openctx` a task, changed paths or mandatory rule IDs. It reads local OKF 0.3 Markdown bundles, applies trust and freshness policy, and returns cited evidence that fits a byte or token limit. A coordinator can reproduce the same knowledge snapshot in another session.
 
+[When to use OpenCtx](https://github.com/0xFilosoF/openctx/blob/main/docs/business-use.md) explains how it works with a glossary and session search, demonstrates a missing prerequisite and shows how to measure the cost per accepted change.
+
 ## Install
 
 Use Rust 1.94 or newer. Check for an existing executable with `command -v openctx` on Unix or `Get-Command openctx` in PowerShell. Other projects use this name. Check the package owner and use a separate Cargo `--root` to keep installations side by side.
