@@ -4,27 +4,48 @@ import argparse
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
+import random
 import re
 
-from trials import CONTROLS, compare, digest, require
+from trials import CONTROLS, OUTCOMES, compare, digest, require, summarize
+
+
+def check_counts(summary, rows):
+    """Match the runner's integer counters even when the sessions have been reordered."""
+    actual = summarize(rows)
+    for key in ("sessions", "exposures", "failures", "seen", "full", "applied",
+                "accepted", "first_pass", "violations"):
+        # Python equality treats true as 1, including inside arrays.
+        require(key in summary and json.dumps(summary[key], sort_keys=True) ==
+                json.dumps(actual[key], sort_keys=True), f"Inconsistent {key} summary")
 
 
 def pairs(report, manifest, baseline, candidate):
     """Check that the trial matrix is complete before comparing any outcomes."""
     arms = set({"trials.v1": "ABCDE", "trials.v2": "ABCDEF"}[report["schema"]])
     require(baseline in arms and candidate in arms and baseline != candidate, "Choose distinct arms")
+    require(type(report["seed"]) is int and type(report["task_count"]) is int,
+            "Expected integer seed and task count")
+    require(isinstance(report["sessions"], list) and isinstance(report["investigate"], list),
+            "Expected session and investigation lists")
+    require(all(re.fullmatch(r"[a-f0-9]{64}", report[k] or "")
+                for k in ("manifest_sha256", "binary_sha256")), "Missing or invalid trial digest")
     clients = report["clients"]
     tasks = {}
     if manifest:
         names = [c["name"] for c in manifest["clients"]]
+        require(all(c["agent"] in ("claude", "codex", "pi", "opencode") for c in manifest["clients"]),
+                "Unknown agent")
         require(set(names) == set(clients) and len(names) == len(clients), "Client list changed")
-        require(len(manifest["tasks"]) == report["task_count"], "Task count changed")
         tasks = {t["id"]: t for t in manifest["tasks"]}
+        require(len(tasks) == len(manifest["tasks"]) == report["task_count"], "Task count changed")
 
     matrix = defaultdict(dict)
     pins = {}
     for row in report["sessions"]:
         client, task, repeat, arm = (row[k] for k in ("client", "task", "repeat", "arm"))
+        require(all(isinstance(value, str) for value in (client, task, row["as_of"], row["kind"])),
+                "Invalid session identity")
         key = (client, task, repeat)
         require(client in clients and arm in arms and arm not in matrix[key], "Unknown or duplicate session")
         require(type(repeat) is int and repeat in (0, 1), "Invalid repeat")
@@ -33,12 +54,19 @@ def pairs(report, manifest, baseline, candidate):
                     "Missing code reference")
         pin = (row["code_ref"], row["as_of"], row["kind"], row["mandatory"])
         require(row["as_of"] and pins.setdefault(task, pin) == pin, "Task controls changed")
-        require(all(isinstance(row[k], list) for k in ("missing", "exposed")), "Missing evidence review")
+        for label in ("missing", "exposed"):
+            ids = row[label]
+            require(isinstance(ids, list) and all(isinstance(i, str) for i in ids)
+                    and len(ids) == len(set(ids)), "Invalid evidence IDs")
+        if report["mode"] == "private" and row["accepted"] is False:
+            require(row["failure"] in OUTCOMES, "Missing rejection reason")
         if manifest:
+            require(task in tasks, "Unexpected task")
             expected = tasks[task]
             ids = set(expected["mandatory"])
             require(pin == (expected["code_ref"], expected["as_of"], expected["kind"], len(ids))
-                    and set(row["missing"]) <= ids, "Task differs from manifest")
+                    and set(row["missing"]) <= ids and set(row["exposed"]) <= set(expected["forbidden"]),
+                    "Task differs from manifest")
         require(all(type(row[k]) is int for k in ("full", "seen", "mandatory"))
                 and 0 <= row["full"] <= row["seen"] <= row["mandatory"]
                 and row["mandatory"] - row["full"] == len(set(row["missing"])),
@@ -46,13 +74,21 @@ def pairs(report, manifest, baseline, candidate):
         matrix[key][arm] = row
 
     require(clients and len(pins) == report["task_count"] > 0, "Empty or incomplete trial")
-    expected = {(task, 0) for task in pins} | {(t, r) for _, t, r in matrix}
+    repeats = {task for _, task, repeat in matrix if repeat == 1}
+    if manifest:
+        # The runner samples from manifest order before shuffling the sessions.
+        selected = random.Random(report["seed"]).sample(manifest["tasks"], len(repeats))
+        require(repeats == {t["id"] for t in selected}, "Repeated tasks differ from seed")
+    expected = {(t, 0) for t in pins} | {(t, 1) for t in repeats}
     for client, summary in clients.items():
-        require(all(summary[a]["sessions"] == len(expected) for a in arms), "Session count mismatch")
+        require(set(summary) == arms, "Unexpected summary arms")
         for task, repeat in sorted(expected):
             rows = matrix[client, task, repeat]
             require(set(rows) == arms, "Incomplete arm set")
-            yield client, task, repeat, rows[baseline], rows[candidate]
+            scores = {a: success(row) for a, row in rows.items()}
+            yield client, task, repeat, rows, scores
+        for arm in arms:
+            check_counts(summary[arm], [matrix[client, t, r][arm] for t, r in expected])
 
 
 def success(row):
@@ -61,10 +97,12 @@ def success(row):
     violations, applied = row["violations"], row["applied"]
     for value in (accepted, first):
         require(value is None or type(value) is bool, "Invalid acceptance")
-    for value in (violations, applied):
+    for value in (violations, applied, row["corrections"]):
         require(value is None or type(value) is int and value >= 0, "Invalid judgment")
     require(applied is None or applied <= row["mandatory"], "Invalid application count")
-    require(first is not True or accepted is not False, "First pass contradicts rejection")
+    if first is True:
+        require(accepted is not False and row["failure"] is None and not row["corrections"],
+                "First pass contradicts a rejection, failure or correction")
     if None in (accepted, first, violations) or (row["mandatory"] and applied is None):
         return None
     return accepted and first and violations == 0 and (applied or 0) == row["mandatory"]
@@ -82,15 +120,23 @@ def analyze(report, source=None, baseline="B", candidate="E"):
         require(digest(source) == report["manifest_sha256"], "Manifest digest mismatch")
         manifest = json.loads(source)
         require(manifest["schema"] == "trial-manifest.v1", "Unknown manifest")
-        require(all(manifest["controls"][k] for k in CONTROLS), "Incomplete controls")
-        model = manifest["controls"]["model"].strip().lower()
-        if not model or "scripted" in model or model == "smoke" or "scripted" in report["clients"]:
+        controls = manifest["controls"]
+        timeout = controls["timeout_seconds"]
+        require(type(timeout) is int and 0 < timeout <= 86400 and
+                all(isinstance(controls[k], str) and controls[k].strip()
+                    for k in CONTROLS if k != "timeout_seconds"), "Incomplete controls")
+        model = controls["model"].strip().lower()
+        if "scripted" in model or model == "smoke" or any(
+                name.strip().lower() == "scripted" for name in report["clients"]):
             blockers.append("scripted")
 
     clients = defaultdict(lambda: Counter(win=0, loss=0, tie=0, unobserved=0))
     details = []
-    for client, task, repeat, before, after in pairs(report, manifest, baseline, candidate):
-        old, new = success(before), success(after)
+    unobserved = False
+    for client, task, repeat, rows, scores in pairs(report, manifest, baseline, candidate):
+        before, after = rows[baseline], rows[candidate]
+        old, new = scores[baseline], scores[candidate]
+        unobserved |= None in scores.values()
         regressions = []
         if old is None or new is None:
             result = "unobserved"
@@ -107,8 +153,10 @@ def analyze(report, source=None, baseline="B", candidate="E"):
                             baseline_pass=old, candidate_pass=new, regressions=regressions))
 
     alerts = compare(report["sessions"])
-    if any(c["unobserved"] for c in clients.values()):
+    if unobserved:
         blockers.append("unobserved")
+    if any(row["violations"] for row in report["sessions"] if row["arm"] == candidate):
+        blockers.append("candidate_violation")
     if alerts or report["investigate"]:
         blockers.append("evidence_alert")
     if any(d["regressions"] or d["result"] == "loss" for d in details):

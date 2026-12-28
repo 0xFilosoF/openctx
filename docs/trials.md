@@ -52,31 +52,39 @@ dispersion across repeats. In particular, check for ties caused by tests
 that miss important failures.
 
 The tool returns `improved: true` only for an observed gain in **every**
-client, without a loss, more violations, lost final acceptance or fewer
-mandatory behaviors applied in any pair. All delivery alerts from the
-whole batch block a positive verdict, including incomplete mandatory
+client. The candidate must have zero violations. A single loss, lost final
+acceptance or drop in mandatory behaviors applied blocks a positive result.
+So does any delivery alert across the batch, including incomplete mandatory
 delivery in a tool arm and forbidden exposures. The original runner still
 exits 5 on such findings. Driver errors or timeouts invalidate the batch.
 
 The comparison requires a complete trials.v1 or trials.v2 matrix. It checks
-the supplied private manifest digest, task pins and client list. Missing
-judgments, smoke runs, a declared scripted model and a missing manifest
-cannot qualify. The trusted host remains responsible for model identity,
-the tests and truthful observations. An observed gain describes this
+the supplied private manifest digest, task pins, client list and per-arm
+quality counts. It reproduces the repeated task set from the seed, manifest
+order and observed number of repeats. Reordering session rows is safe.
+The report omits the original `--repeat` argument, so verify that count
+against the trial plan separately.
+
+An unobserved acceptance, first pass, violation count or applicable
+mandatory behavior in any arm blocks a positive result. Smoke runs,
+a declared scripted model and a missing manifest cannot qualify. The
+trusted host remains responsible for model identity, the tests and
+truthful observations. An observed gain describes this
 sample only. The comparison does not establish statistical significance.
 Keep results private. With `--gate`, a non-improving comparison exits 5.
 Malformed or mismatched inputs exit 2.
 
 ## Native documentation control
 
-A short AGENTS.md can direct a client to GLOSSARY.md, per-domain glossaries,
-`docs/agents/` and `docs/adr/`. Include all reviewed link targets in
+Start with a short `CLAUDE.md` linking to `GLOSSARY.md` and an ADR such as
+`docs/adr/retries.md`. Clients that read `AGENTS.md` can follow the same
+links there. Include the entry files and all reviewed link targets in
 `files.native`. Keep them available from B through E. Freeze the same facts
 and source revisions in C's OKF. Use the same task and hidden tests throughout.
 Record which documents were actually read before editing and whether the
 patch satisfied each requirement. Compare C against B for organization and
-D or E against C for delivery. Report an inline answer in AGENTS.md as a
-separate control for rule visibility.
+D or E against C for delivery. Report an inline answer in either entry
+file as a separate control for rule visibility.
 
 The [host regression test](../scripts/test_trials.py) exports a linked
 glossary and decision to B through E and follows the pointers with a scripted
