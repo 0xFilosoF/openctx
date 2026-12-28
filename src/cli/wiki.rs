@@ -24,6 +24,7 @@ pub(super) struct Inputs {
     /// Host-approved audience grants. Omitting the file grants no access.
     #[arg(long, value_name = "FILE")]
     permissions: Option<PathBuf>,
+    /// Stop if the knowledge snapshot differs from this digest.
     #[arg(long, value_name = "SHA256")]
     expect_snapshot: Option<String>,
 }
@@ -34,8 +35,10 @@ pub(super) enum Action {
     Plan {
         #[command(flatten)]
         inputs: Inputs,
+        /// Limit the report to this page and its requested locale.
         #[arg(long, requires = "locale")]
         page: Option<String>,
+        /// Locale of the selected page. Supply both flags together.
         #[arg(long, requires = "page")]
         locale: Option<String>,
     },
@@ -43,8 +46,10 @@ pub(super) enum Action {
     Draft {
         #[command(flatten)]
         inputs: Inputs,
+        /// Page ID from the editorial mapping.
         #[arg(long)]
         page: String,
+        /// Locale listed for the page.
         #[arg(long)]
         locale: String,
     },
@@ -52,6 +57,7 @@ pub(super) enum Action {
     Validate {
         #[command(flatten)]
         inputs: Inputs,
+        /// Candidate wiki-draft.v1 input. Use - for stdin.
         #[arg(long, value_name = "FILE")]
         draft: PathBuf,
     },
@@ -59,10 +65,13 @@ pub(super) enum Action {
     Reconcile {
         #[command(flatten)]
         inputs: Inputs,
+        /// Last verified wiki baseline file. Use - for stdin.
         #[arg(long, value_name = "FILE")]
         base: Option<PathBuf>,
+        /// Current destination state file. Use - for stdin.
         #[arg(long, value_name = "FILE")]
         current: PathBuf,
+        /// Candidate wiki-draft.v1 input. Use - for stdin.
         #[arg(long, value_name = "FILE")]
         draft: PathBuf,
         /// Allow a new page only at an explicitly unoccupied destination.

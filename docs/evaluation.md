@@ -55,7 +55,7 @@ All 151 comparisons matched exactly, including return codes, stderr, citations a
 python3 scripts/measure.py
 ```
 
-The [Rust harness](../benches/retrieval.rs) generates 1,000 files of 4,096 bytes with five deterministic outgoing links per document. It warms the filesystem once and measures 30 new release processes and 30 calls against one prebuilt index. Each call uses the same 12-term task, instant, JSON rendering and 16,384-byte budget. Every result must equal the first packet. The median averages the middle samples and p95 uses nearest rank.
+The [Rust harness](../benches/retrieval.rs) generates 1,000 files of 4,096 bytes with five deterministic outgoing links per document. The current harness warms the filesystem, then measures 30 new release processes, 30 calls through a persistent MCP server and 30 calls against one prebuilt index. Each call uses the same 12-term task, instant, JSON rendering and 16,384-byte budget. Every result must equal the first packet. The median averages the middle samples and p95 uses nearest rank.
 
 The [raw run](../benches/linux.json) used Linux x86_64, Rust 1.94.0, a Ryzen 7 5800X and NVMe SSD. The host had 64 GiB of RAM. CPU affinity selected four separate cores and the process address-space limit was 8 GiB. This approximates the target machine. A dedicated 8 GiB host and true cold-cache measurements remain untested. The run predates `lexical-v2`.
 
@@ -73,6 +73,39 @@ the default `lexical-v2` build. Fresh processes on a warm filesystem took
 3.247 ms median and 3.504 ms p95. Peak process RSS was 38,604 KiB, with
 37,248 KiB reported by the index harness. The 16,336-byte packets matched
 across runs. These are local observations with no cold-cache measurement.
+
+### 0.3.0-rc.1 and a matched 0.2.0 control
+
+Run `python3 scripts/measure.py` on a quiet machine. For the control, use
+commit `39af4fd` and copy only the current `benches/retrieval.rs` over the
+old harness. Use separate target directories. Both runs used Linux x86_64,
+Rust 1.94.0, four logical CPUs on a Ryzen 7 5800X and an 8 GiB address-space
+limit. See the [control samples](../benches/linux-0.2.0-control.json) and
+[release candidate samples](../benches/linux-0.3.0-rc.1.json).
+
+| Route | 0.2.0 median | 0.2.0 p95 | RC median | RC p95 |
+| --- | ---: | ---: | ---: | ---: |
+| CLI process, warm filesystem | 183.116 ms | 190.548 ms | 186.634 ms | 193.784 ms |
+| Persistent MCP client | 173.501 ms | 193.333 ms | 179.560 ms | 192.282 ms |
+| Reused Rust Workspace | 3.197 ms | 3.855 ms | 3.184 ms | 3.281 ms |
+
+The MCP client initializes once using protocol 2025-11-25 and warms up
+with one pack. Timings include stdio, decoding the response and serializing
+its structured content. The packet matches the CLI output in each run,
+including the final LF (16,336 bytes). Initialization and cold caches are
+outside the measurement. Linux wait4 reported peak RSS of 80,840 KiB for
+the control and 79,836 KiB for the RC with the server included. The RC
+index harness itself reached 37,128 KiB. These peaks cannot be compared
+directly with the older run that omitted the server.
+
+Both builds meet the original process, index and memory targets. A single
+pair of runs cannot establish a speed change. A persistent transport still
+reloads the workspace on every call under [ADR 0006](adr/0006-local-mcp.md).
+The filesystem walk reads contents once, then checks metadata again before
+indexing. A reused Rust Workspace serves an existing snapshot. Its latency
+does not predict client latency. Before caching across tool calls, measure
+parsing and traversal separately and test edits, revocations and snapshot
+changes. These measurements do not measure model quality or human review.
 
 ## Optional offline model study
 

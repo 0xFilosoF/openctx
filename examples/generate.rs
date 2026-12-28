@@ -195,7 +195,7 @@ fn assets() -> Vec<(&'static str, Value)> {
               "changes":{"type":"object","additionalProperties":object("",json!({"create_directory":bool_schema(),"before":nullable(pattern(HASH)),"after":nullable(pattern(HASH))}),true)},
               "clients":{"type":"object","additionalProperties":object("state",json!({"state":choices("missing configured degraded"),
                 "capabilities":{"type":"object","additionalProperties":choices("missing configured verified degraded unsupported disabled")}}),true)},
-              "capabilities":array(choices("reader author mcp hooks")),"eligible_rules":number(),"drafts":number(),"collection":collection(),"verified_id":nullable(id()),
+              "capabilities":array(choices("reader author mcp hooks")),"executable_on_path":choices("same different missing unknown"),"eligible_rules":number(),"drafts":number(),"collection":collection(),"verified_id":nullable(id()),
               "preserved":array(string()),"next_action":string()}),
                 false,
             ),

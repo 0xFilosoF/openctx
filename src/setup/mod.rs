@@ -362,6 +362,40 @@ fn protect_global_settings(root: &Path, changes: &BTreeMap<String, Value>) -> Re
     Ok(())
 }
 
+/// Compare the first executable on this process's PATH with the running
+/// binary. Never start a second executable or print any search directories.
+fn executable_on_path() -> &'static str {
+    let Some(paths) = std::env::var_os("PATH") else {
+        return "unknown";
+    };
+    let Ok(current) = std::env::current_exe().and_then(|path| path.canonicalize()) else {
+        return "unknown";
+    };
+    let name = format!("openctx{}", std::env::consts::EXE_SUFFIX);
+    for dir in std::env::split_paths(&paths) {
+        let path = dir.join(&name);
+        let Ok(metadata) = path.metadata() else {
+            continue;
+        };
+        if !metadata.is_file() {
+            continue;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if metadata.permissions().mode() & 0o111 == 0 {
+                continue;
+            }
+        }
+        return match path.canonicalize() {
+            Ok(candidate) if candidate == current => "same",
+            Ok(_) => "different",
+            Err(_) => "unknown",
+        };
+    }
+    "missing"
+}
+
 pub(crate) fn run(
     cwd: &Path,
     operation: Operation,
@@ -494,7 +528,7 @@ pub(crate) fn run(
         .collect();
     Ok(
         json!({"schema":"setup.v1","action":action,"agent":agent,"workspace":root,"bundles":if configured||next.is_some(){config.bundles}else{vec![]},
-        "drafts":drafts,"collection":seeded.report,"state":state,"planned":dry,"changed":changed,"changes":changes,"clients":clients,"capabilities":capabilities,"eligible_rules":eligible,"verified_id":lookup,
+        "executable_on_path":executable_on_path(),"drafts":drafts,"collection":seeded.report,"state":state,"planned":dry,"changed":changed,"changes":changes,"clients":clients,"capabilities":capabilities,"eligible_rules":eligible,"verified_id":lookup,
         "preserved":preserved,"next_action":next_action}),
     )
 }

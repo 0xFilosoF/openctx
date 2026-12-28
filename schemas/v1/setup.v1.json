@@ -204,6 +204,14 @@
       "minimum": 0,
       "type": "integer"
     },
+    "executable_on_path": {
+      "enum": [
+        "same",
+        "different",
+        "missing",
+        "unknown"
+      ]
+    },
     "next_action": {
       "type": "string"
     },
