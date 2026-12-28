@@ -8,6 +8,7 @@ use std::{
 };
 
 const LIMIT: usize = 12;
+const MAX_RELATED: usize = 8;
 
 #[derive(Default)]
 pub(super) struct Collection {
@@ -94,13 +95,14 @@ fn classify(path: &str) -> Option<Kind> {
 struct Candidate {
     changes: usize,
     narrowest: Option<usize>,
-    // Preserve the most recent local evidence for each related file.
-    related: BTreeMap<String, String>,
+    // Keep the change size with each citation so a later bulk edit cannot
+    // displace the narrower evidence that earned a scoped candidate its rank.
+    related: BTreeMap<String, (usize, String)>,
 }
 
 /// Only break ties between files already connected by a commit. A matching
 /// name alone is not evidence that the files changed together.
-fn companion(test: &str, related: &BTreeMap<String, String>) -> bool {
+fn companion(test: &str, related: &BTreeMap<String, (usize, String)>) -> bool {
     let Some(stem) = Path::new(test).file_stem().and_then(|s| s.to_str()) else {
         return false;
     };
@@ -152,13 +154,20 @@ fn candidates(
         if paths.len() > 32 {
             continue;
         }
-        let code: Vec<_> = paths
+        let mut code: Vec<_> = paths
             .iter()
-            .filter(|p| source(p) == Some(Kind::Code) && (focus.is_empty() || focus.contains(*p)))
+            .filter(|p| source(p) == Some(Kind::Code))
             .collect();
-        // For a scoped run, unrelated activity must never boost a busy test.
-        if !focus.is_empty() && code.is_empty() {
+        // Count before filtering. A repository-wide rewrite can otherwise
+        // look like a single implementation changing alongside its tests.
+        if code.len() > MAX_RELATED {
             continue;
+        }
+        if !focus.is_empty() {
+            code.retain(|p| focus.contains(*p));
+            if code.is_empty() {
+                continue;
+            }
         }
         for path in paths {
             if let Some((kind, candidate)) = items.get_mut(path) {
@@ -171,13 +180,15 @@ fn candidates(
                         Some(candidate.narrowest.unwrap_or(usize::MAX).min(paths.len()));
                 }
                 for &other in &code {
-                    if candidate.related.len() >= 8 {
-                        break;
+                    if let Some(citation) = candidate.related.get_mut(other) {
+                        if paths.len() < citation.0 {
+                            *citation = (paths.len(), sha.clone());
+                        }
+                    } else if candidate.related.len() < MAX_RELATED {
+                        candidate
+                            .related
+                            .insert(other.clone(), (paths.len(), sha.clone()));
                     }
-                    candidate
-                        .related
-                        .entry(other.clone())
-                        .or_insert_with(|| sha.clone());
                 }
             }
         }
@@ -253,7 +264,7 @@ fn draft(
     }
     if !candidate.related.is_empty() {
         text.push_str("\nFiles changed together. Check for later reversals.\n\n");
-        for (code, commit) in &candidate.related {
+        for (code, (_, commit)) in &candidate.related {
             text.push_str(&format!("- `{code}` in `{commit}`\n"));
         }
     }

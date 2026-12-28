@@ -99,7 +99,9 @@ openctx pack --allow-drafts --path src/delivery/send.rs --format json
 `init --path` works on first setup and on an existing store. It adds
 references under `review/`. Exact inputs come first, followed by tests and
 documentation changed together with the named implementation files. Selection
-is bounded. A shared commit gives a lead to investigate. Confirm actual
+is bounded. Both modes skip changes to more than eight implementation
+files and cite the smallest shared change for each pair. A shared commit
+gives a lead to investigate. Confirm actual
 behavior in code and tests. Include the test path explicitly if history
 cannot connect it. Missing files, directory names, globs and incompatible
 options fail before writes.
