@@ -1,0 +1,30 @@
+{"id":"retry-ru","query":"Как избежать дубликатов при повторной отправке?","expected":"local:retry"}
+{"id":"retry-en","query":"How do I avoid a duplicate delivery?","expected":"local:retry"}
+{"id":"retry-paraphrase","query":"How should I resend an event?","expected":"local:retry"}
+{"id":"retry-es","query":"¿Debo reutilizar el identificador original al reenviar el evento?","expected":"local:retry"}
+{"id":"journal-fr","query":"Comment corriger une écriture comptable sans modifier les données existantes ?","expected":"local:journal"}
+{"id":"journal-en","query":"Can a past entry be edited to fix a mistake?","expected":"local:journal"}
+{"id":"refund-ru","query":"В какой срок покупателю должны вернуть деньги после оплаты?","expected":"local:refund"}
+{"id":"refund-en","query":"How long until the customer gets their money back?","expected":"local:refund"}
+{"id":"stock-zh","query":"如何在结账时锁定库存以免超卖？","expected":"local:reserve"}
+{"id":"stock-en","query":"How do we prevent overselling an item while a buyer pays?","expected":"local:reserve"}
+{"id":"logs-es","query":"¿Cuánto tiempo conservamos los datos de registro normalmente?","expected":"local:retention"}
+{"id":"dispute-en","query":"How should we handle log retention during a dispute?","expected":"local:exception"}
+{"id":"csv-ru","query":"Как сохранить запятую внутри поля CSV в кавычках?","expected":"local:import"}
+{"id":"csv-ja","query":"引用符で囲んだ CSV の値にコンマが入っている場合は？","expected":"local:import"}
+{"id":"backup-de","query":"Wie oft testen wir die Wiederherstellung der Datenbank?","expected":"local:backup"}
+{"id":"backup-en","query":"How must data copies be protected in storage?","expected":"local:backup"}
+{"id":"consent-es","query":"¿Debemos pedir permiso antes de enviar el boletín a un cliente?","expected":"local:consent"}
+{"id":"pallet-fr","query":"Quel numéro faut-il scanner sur chaque palette reçue ?","expected":"local:pallet"}
+{"id":"empty-01","query":"Glacial geomorphology","expected":null}
+{"id":"empty-02","query":"Как определить возраст дерева?","expected":null}
+{"id":"empty-03","query":"How can I resize the user avatar?","expected":null}
+{"id":"empty-04","query":"When is the next solar eclipse?","expected":null}
+{"id":"empty-05","query":"How can I choose a strong password?","expected":null}
+{"id":"empty-06","query":"Convert a JPEG image to PNG","expected":null}
+{"id":"empty-07","query":"Welche Temperatur braucht der Backofen?","expected":null}
+{"id":"empty-08","query":"Add a CSS margin to the notification banner","expected":null}
+{"id":"required-only","query":null,"expected":"local:refund","required":["local:refund"],"mandatory":["local:refund","local:journal"]}
+{"id":"path-only","query":null,"expected":"local:retry","paths":["src/delivery/send.rs"],"mandatory":["local:retry"]}
+{"id":"required-plus-text","query":"Как сохранить запятую внутри поля CSV в кавычках?","expected":"local:import","required":["local:refund"],"mandatory":["local:refund","local:journal"]}
+{"id":"policy-plus-text","query":"How long until the customer gets their money back?","expected":"local:retry","paths":["src/delivery/send.rs"],"mandatory":["local:retry"]}

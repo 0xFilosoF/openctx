@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-from trials import compare, export, ROOT
+from trials import compare, export, fallback_details, ROOT
 
 
 class Trials(unittest.TestCase):
@@ -67,6 +67,21 @@ print(json.dumps(dict(schema="trial-observation.v1",ids=[],full=[],applied=[],fi
         self.assertEqual(len(report["sessions"]), 10)
         self.assertEqual(report["clients"]["fixture-1"]["E"]["cost_per_accepted"], 0.25)
         self.assertNotIn("Review code", json.dumps(report))
+
+    def test_fallback_requires_the_same_snapshot_and_provider(self):
+        profile = dict(provider_fingerprint="a"*64, snapshot_id="b"*64, bytes=123,
+                       profile=dict(threshold_revision="pinned"))
+        route = dict(mode="fallback", route="semantic", provider_fingerprint="a"*64,
+                     threshold_revision="pinned")
+        obs = dict(ids=["local:x"], snapshot_id="b"*64, retrieval=route)
+        self.assertEqual(fallback_details(profile, obs)["retrieval"], route)
+        for bad in [None, dict(route, mode="semantic"), dict(route, provider_fingerprint="c"*64),
+                    dict(route, threshold_revision="other"),
+                    dict(mode="fallback", route="lexical", degraded_reason="index_invalid")]:
+            with self.assertRaises(ValueError):
+                fallback_details(profile, dict(obs, retrieval=bad))
+        with self.assertRaises(ValueError):
+            fallback_details(profile, dict(obs, snapshot_id="c"*64))
 
     def test_paths(self):
         for path in ["../escape", "/tmp/input", "a/.git/x", "source", "absent"]:

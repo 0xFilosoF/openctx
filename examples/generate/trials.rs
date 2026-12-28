@@ -102,3 +102,55 @@ pub(super) fn assets() -> Vec<(&'static str, Value)> {
         ("trials", report),
     ]
 }
+
+/// Arm F is opt-in. Preserve every unmodified host envelope and the five-arm report.
+pub(super) fn upgrade(name: &str, v1: &Value) -> Option<Value> {
+    let mut doc = v1.clone();
+    let props = &mut doc["properties"];
+    let lexical = object(
+        "mode route",
+        json!({"mode":{"const":"fallback"},"route":{"const":"lexical"}}),
+        true,
+    );
+    let semantic = object(
+        "mode route provider_fingerprint threshold_revision",
+        json!({"mode":{"const":"fallback"},"route":{"const":"semantic"},
+            "provider_fingerprint":pattern(HASH),"threshold_revision":string()}),
+        true,
+    );
+    let receipt = nullable(json!({"oneOf":[lexical,semantic]}));
+    match name {
+        "trial-session" | "trial-observation" => {
+            if name == "trial-session" {
+                props["arm"] = json!({"const":"F"});
+                props["binary"] = string();
+                props["retrieval"] = json!({"const":"fallback"});
+            } else {
+                props["retrieval"] = receipt;
+            }
+            doc["required"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!("retrieval"));
+        }
+        "trials" => {
+            let arms = choices("A B C D E F");
+            let row = &mut props["sessions"]["items"];
+            row["properties"]["arm"] = arms.clone();
+            row["properties"]["fallback"] = object(
+                "provider_fingerprint threshold_revision index_bytes retrieval",
+                json!({"provider_fingerprint":pattern(HASH),"threshold_revision":string(),
+                "index_bytes":number(),"retrieval":receipt}),
+                true,
+            );
+            row["if"] = json!({"properties":{"arm":{"const":"F"}}});
+            row["then"] = json!({"required":["fallback"]});
+            row["else"] = json!({"not":{"required":["fallback"]}});
+            props["investigate"]["items"]["properties"]["arm"] = arms;
+            props["clients"]["additionalProperties"]["required"] = json!(labels("A B C D E F"));
+        }
+        _ => return None,
+    }
+    doc["properties"]["schema"] = json!({"const":format!("{name}.v2")});
+    Some(doc)
+}

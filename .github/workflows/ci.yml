@@ -45,7 +45,7 @@ jobs:
           cargo doc --locked --no-deps --all-features --document-private-items
       - run: cargo test --locked --test contracts
       - run: cargo run --locked --example generate -- target/generated
-      - run: diff -ru schemas/v1 target/generated/schemas/v1 && diff -u docs/cli.md target/generated/docs/cli.md
+      - run: diff -ru schemas target/generated/schemas && diff -u docs/cli.md target/generated/docs/cli.md
       - run: cargo build --locked
       - run: scripts/verify.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

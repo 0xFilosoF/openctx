@@ -1,4 +1,4 @@
-//! Resolve a `request.v1` object into validated inputs for retrieval and rendering.
+//! Resolve a wire request into validated inputs for retrieval and rendering.
 
 use {super::*, std::collections::BTreeSet};
 
@@ -33,12 +33,23 @@ pub(crate) enum Format {
     Json,
 }
 
+/// Selecting a mode explicitly opts in to the v2 request and response.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Retrieval {
+    Lexical,
+    Semantic,
+    Fallback,
+}
+
 /// Wire fields before defaults, path normalization and Git comparison are applied.
 /// Optional fields preserve the distinction between omission and an explicit value.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Request {
     pub schema: String,
+    #[serde(default, deserialize_with = "present_value")]
+    pub retrieval: Option<Retrieval>,
     #[serde(default, deserialize_with = "present_value")]
     pub task: Option<String>,
     #[serde(default)]
@@ -95,6 +106,7 @@ pub(crate) struct Budget {
 /// A request with an evaluation instant, normalized paths and concrete selection policy.
 #[derive(Debug)]
 pub(crate) struct Resolved {
+    pub retrieval: Option<Retrieval>,
     pub task: String,
     pub paths: BTreeSet<String>,
     pub role: Option<String>,
@@ -165,6 +177,16 @@ impl Request {
         }
     }
 
+    /// Validate the envelope before applying any CLI overrides.
+    pub fn validate_version(&self) -> Result<()> {
+        match (self.schema.as_str(), self.retrieval) {
+            ("request.v1", None) | ("request.v2", Some(_)) => Ok(()),
+            _ => Err(Error::usage(
+                "Use request.v1 without retrieval or request.v2 with a retrieval mode.",
+            )),
+        }
+    }
+
     /// Merge explicit and committed paths, apply workspace defaults and validate budgets.
     /// Token budgeting requires the optional feature and excludes a byte limit.
     pub fn resolve(
@@ -173,9 +195,7 @@ impl Request {
         now: OffsetDateTime,
         comparison: Option<Comparison>,
     ) -> Result<Resolved> {
-        if self.schema != "request.v1" {
-            return Err(Error::usage("Expected a request.v1 object."));
-        }
+        self.validate_version()?;
         let s = &cfg.selection;
         let mut paths = self
             .paths
@@ -253,6 +273,7 @@ impl Request {
             }
         };
         Ok(Resolved {
+            retrieval: self.retrieval,
             task,
             paths,
             role: self.role,

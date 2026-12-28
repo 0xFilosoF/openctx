@@ -90,6 +90,8 @@ mod reader;
 mod retrieval;
 #[path = "cli/review.rs"]
 mod review;
+#[path = "cli/semantic.rs"]
+mod semantic;
 #[path = "cli/setup.rs"]
 mod setup;
 #[path = "cli/wiki.rs"]

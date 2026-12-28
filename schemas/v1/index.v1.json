@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "bytes": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "passages": {
+      "maximum": 8192,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "profile": {
+      "additionalProperties": false,
+      "properties": {
+        "dimensions": {
+          "const": 384
+        },
+        "index_version": {
+          "const": 1
+        },
+        "max_passages": {
+          "const": 8192
+        },
+        "max_tokens": {
+          "const": 256
+        },
+        "minimum_micros": {
+          "maximum": 1000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "model_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "preprocessing": {
+          "type": "string"
+        },
+        "revision": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "runtime": {
+          "type": "string"
+        },
+        "runtime_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "threshold_revision": {
+          "type": "string"
+        },
+        "tokenizer": {
+          "type": "string"
+        },
+        "tokenizer_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "revision",
+        "model_sha256",
+        "tokenizer_sha256",
+        "runtime_sha256",
+        "runtime",
+        "tokenizer",
+        "dimensions",
+        "preprocessing",
+        "max_tokens",
+        "index_version",
+        "max_passages",
+        "threshold_revision",
+        "minimum_micros"
+      ],
+      "type": "object"
+    },
+    "provider_fingerprint": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "schema": {
+      "const": "index.v1"
+    },
+    "snapshot_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "snapshot_id",
+    "provider_fingerprint",
+    "profile",
+    "passages",
+    "bytes"
+  ],
+  "title": "openctx index.v1",
+  "type": "object"
+}

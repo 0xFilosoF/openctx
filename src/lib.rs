@@ -44,6 +44,8 @@
 //!
 //! The default build measures packets in UTF-8 bytes. Enable `tokenizer` to
 //! request offline `cl100k_base` token budgets with [`Workspace::pack`].
+//! The optional `semantic` feature supports local E5 retrieval with separately
+//! provisioned assets and an explicit `request.v2` mode.
 //!
 //! # Exploring the implementation
 //!
@@ -63,6 +65,7 @@ mod okf;
 mod packet;
 mod retrieval;
 mod review;
+mod semantic;
 mod setup;
 mod skill;
 mod wiki;
@@ -116,6 +119,7 @@ pub mod fuzzing {
                 &req,
                 retrieval::Strategy::Full,
                 retrieval::Purpose::Packet,
+                None,
             )
             && let Ok(result) = packet::pack(&index, &req, &ranked)
         {

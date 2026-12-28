@@ -18,6 +18,7 @@ Commands:
   mcp      Serve read-only tools over local MCP stdio. Use --as-of to pin a handoff
   version  Show binary, ranking, OKF pin and wire versions
   check    Report conformance, quality and policy findings
+  index    Manage the optional local passage index
   search   Discover direct matches without graph expansion
   get      Read one qualified ID, following replacements by default
   pack     Select task evidence and fit the entire response to a budget
@@ -386,6 +387,82 @@ Options:
           Print help
 ```
 
+## `openctx index`
+
+```text
+Manage the optional local passage index
+
+Usage: openctx index [OPTIONS] <COMMAND>
+
+Commands:
+  build  Build a private cache from the current authorized bundles. Requires the semantic feature
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx index build`
+
+```text
+Build a private cache from the current authorized bundles. Requires the semantic feature
+
+Usage: openctx index build [OPTIONS] --model-dir <DIR>
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --model-dir <DIR>
+          Absolute directory containing the pinned local E5 assets
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
 ## `openctx search`
 
 ```text
@@ -413,13 +490,21 @@ Options:
       --bundle <DIR>
           Use a single local OKF root with default settings
 
-      --only <ALIAS>
-          Restrict selection to this bundle alias. Repeatable
+      --retrieval <RETRIEVAL>
+          Select a retrieval mode and use v2 output. The default keeps lexical v1 output
+
+          [possible values: lexical, semantic, fallback]
 
       --format <FORMAT>
           Emit JSON, or Markdown for pack and get
 
           [possible values: md, json]
+
+      --only <ALIAS>
+          Restrict selection to this bundle alias. Repeatable
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
 
       --min-trust <MIN_TRUST>
           [possible values: unverified, machine-confirmed, human-reviewed]
@@ -427,14 +512,11 @@ Options:
       --allow-drafts
 
 
-      --as-of <INSTANT>
-          Freeze evaluation time at an RFC 3339 instant
+      --stats
+          Print elapsed time and measured output size to stderr
 
       --allow-stale
 
-
-      --stats
-          Print elapsed time and measured output size to stderr
 
       --no-color
           Disable terminal colors
@@ -521,7 +603,7 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --request <FILE>
-          Supply a request.v1 object. Use - for stdin
+          Supply a request.v1 or request.v2 object. Use - for stdin
 
       --config <FILE>
           Read a specific workspace configuration
@@ -572,6 +654,11 @@ Options:
 
       --allow-partial
           Skip recoverable conformance errors and mark the packet partial
+
+      --retrieval <RETRIEVAL>
+          Select a retrieval mode and use v2 output. The default keeps lexical v1 output
+
+          [possible values: lexical, semantic, fallback]
 
       --only <ALIAS>
           Restrict selection to this bundle alias. Repeatable

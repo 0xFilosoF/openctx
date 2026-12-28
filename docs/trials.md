@@ -35,6 +35,19 @@ The [fixture](../scripts/trial_smoke.py) covers implementation, review, delegati
 
 Before the retrieval refactor, the first useful packet took a mean 4.34 ms in D and 6.85 ms in E across five hits each on a Linux debug build. This includes process startup and excludes setup. Both tools stopped on missing refund evidence, returned both contradictory rules for review and missed the cross-language query. Application, correctness, human effort, model usage and cost are unobserved (0/0). The [client wiring tests](workflow.md) are separate. Historical trials on Codex, Claude Code, OpenCode and pi remain unrun (0/50 tasks).
 
+## Optional fallback arm
+
+Run the [offline model job](semantic.md#offline-job) to repeat the scripted comparison with a sixth arm. F is paired with D. It uses the same CLI and Skills, a private per-session index and `--retrieval fallback`. Index construction is part of setup and excluded from measured session time. Keep the same seed and repeat count. This does not change A through E or the five-arm wire shape when the option is absent.
+
+```sh
+python3 scripts/trials.py --binary target/release/openctx --fallback-model "$OPENCTX_MODEL_DIR" > target/reports/trials-fallback.json
+target/release/examples/validate target/reports/trials-fallback.json
+```
+
+A Linux release run with seed 321 produced 54 scripted sessions, nine per arm. D, E and F each reached the tool before 8/8 nontrivial actions, delivered 7/7 mandatory texts and found 5/6 relevant targets. Each had zero forbidden exposures, 0/1 empty false positives and one correct pause for missing knowledge. F used lexical retrieval three times and vector retrieval four times. It paused before retrieval on the missing requirement and skipped a trivial edit. The Russian retry question missed the frozen cutoff. Mean time to a useful packet across five hits was 1.72 ms in D, 2.39 ms in E and 590.76 ms in F. Two conflict tasks incurred model startup on top of required delivery. This is a material cost for a short-lived CLI process. Acceptance, human minutes, cost per accepted task and observed application still have zero observations.
+
+An authorized driver opting into F must accept [trial-session.v2](../schemas/v2/trial-session.v2.json), use the provided cache and binary, and echo the actual packet route in [trial-observation.v2](../schemas/v2/trial-observation.v2.json). A skipped lookup or a blocked mandatory rule supplies null retrieval and snapshot fields. The runner checks the fingerprint, threshold and snapshot. It rejects an unavailable provider for this comparison. Keep the credential and runtime environments isolated from the agent. The [six-arm report](../schemas/v2/trials.v2.json) includes a fallback receipt only for F. A through E continue to exchange the original v1 driver envelopes.
+
 ## Private study
 
 Prepare a private [manifest](../schemas/v1/trial-manifest.v1.json) and trusted executable driver outside the checkout. Use 50 authorized historical tasks and a fixed subset of repeats. Pin exact client versions in `clients[].name`. Record the model revision, safety policy, permissions, hidden test revision and time limit in `controls`. Each task names a full pre-solution commit in the local repository, a fixed evaluation time and disjoint, reviewed lists of regular files in `files.code`, `native`, `knowledge` and `config`. Audit these lists for future notes, completed patches, optional guidance in code, client settings and session data. Use the same frozen labels and tests for each arm. A missing-knowledge control has no deliverable mandatory IDs. Keep all private artifacts outside CI uploads.

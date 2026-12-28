@@ -13,6 +13,8 @@
 - `drift` compares the PR and each reviewed code anchor, with an opt-in gate for protected rules.
 - `wiki plan`, `wiki draft` and `wiki validate` prepare audience-specific briefs and check cited reader copy.
 - `wiki reconcile` proposes three-way Markdown patches, preserves editor sections and blocks ambiguous or withdrawn content.
+- `--retrieval fallback` tries optional vector discovery once when text has no eligible direct matches. The contributor trial can compare this route as an optional sixth arm.
+- The optional `semantic` feature supports an offline E5 index, explicit cosine search and v2 routes with supporting source ranges. Existing requests keep their lexical defaults.
 
 ### Changed
 

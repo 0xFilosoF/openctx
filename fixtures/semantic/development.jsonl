@@ -1,0 +1,22 @@
+{"query":"What should stay unchanged if a message is sent twice?","expected":"local:retry"}
+{"query":"Как внести исправление в бухгалтерский журнал?","expected":"local:journal"}
+{"query":"Wie lange dürfen wir Protokolle speichern?","expected":"local:retention"}
+{"query":"Combien de jours pour rendre les fonds au client ?","expected":"local:refund"}
+{"query":"倉庫で入荷するパレットを識別する方法は？","expected":"local:pallet"}
+{"query":"How do we stop a product selling out twice in a cart?","expected":"local:reserve"}
+{"query":"Что защищает резервные копии от посторонних глаз?","expected":"local:backup"}
+{"query":"How can I verify that a database copy still works?","expected":"local:backup"}
+{"query":"Does an email subscription need explicit agreement?","expected":"local:consent"}
+{"query":"How should I parse a value containing a comma?","expected":"local:import"}
+{"query":"How many days do we keep records if somebody raises a dispute?","expected":"local:exception"}
+{"query":"Что делать с идентификатором сообщения при повторной отправке?","expected":"local:retry"}
+{"query":"Can I substitute honey when baking biscuits?","expected":null}
+{"query":"Какова высота Эвереста?","expected":null}
+{"query":"What velocity keeps a satellite in orbit?","expected":null}
+{"query":"Cómo plantar girasoles en primavera","expected":null}
+{"query":"水族館にいる魚を数えてください","expected":null}
+{"query":"What color should the sidebar be?","expected":null}
+{"query":"How do I reset my password?","expected":null}
+{"query":"Erkläre die Regeln für Schach","expected":null}
+{"query":"Rotate the application signing certificate","expected":null}
+{"query":"Is the test server running Ubuntu?","expected":null}

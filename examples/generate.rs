@@ -1,4 +1,7 @@
 //! Generate contributor assets in an explicit output directory.
+#[path = "generate/semantic.rs"]
+mod semantic;
+
 #[path = "generate/wiki.rs"]
 mod wiki;
 
@@ -167,6 +170,7 @@ fn assets() -> Vec<(&'static str, Value)> {
     let mut schemas = vec![
         ("request", request()),
         ("packet", packet()),
+        ("index", semantic::index()),
         ("impact", impact()),
         (
             "setup",
@@ -298,11 +302,19 @@ fn reference(cmd: &mut Command, doc: &mut String, prefix: &str) {
 fn main() -> io::Result<()> {
     let dir = env::args_os().nth(1).expect("supply an output directory");
     let dir = Path::new(&dir);
-    for sub in ["schemas/v1", "docs", "completions"] {
+    for sub in ["schemas/v1", "schemas/v2", "docs", "completions"] {
         fs::create_dir_all(dir.join(sub))?;
     }
     for (name, mut doc) in assets() {
         doc["$schema"] = json!("https://json-schema.org/draft/2020-12/schema");
+        if let Some(mut v2) = semantic::upgrade(name, &doc).or_else(|| trials::upgrade(name, &doc))
+        {
+            v2["title"] = json!(format!("openctx {name}.v2"));
+            fs::write(
+                dir.join(format!("schemas/v2/{name}.v2.json")),
+                format!("{}\n", serde_json::to_string_pretty(&v2)?),
+            )?;
+        }
         doc["title"] = json!(format!("openctx {name}.v1"));
         fs::write(
             dir.join(format!("schemas/v1/{name}.v1.json")),

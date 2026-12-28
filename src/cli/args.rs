@@ -105,6 +105,11 @@ pub(super) enum Action {
         #[command(flatten)]
         git: Git,
     },
+    /// Manage the optional local passage index.
+    Index {
+        #[command(subcommand)]
+        action: IndexCommand,
+    },
     /// Discover direct matches without graph expansion.
     Search {
         query: String,
@@ -260,9 +265,22 @@ impl Filter {
     }
 }
 
+#[derive(Subcommand)]
+pub(super) enum IndexCommand {
+    /// Build a private cache from the current authorized bundles. Requires the semantic feature.
+    Build {
+        /// Absolute directory containing the pinned local E5 assets.
+        #[arg(long, value_name = "DIR")]
+        model_dir: PathBuf,
+    },
+}
+
 /// Selection hints and output requirements shared by search and pack.
 #[derive(Args)]
 pub(super) struct Hints {
+    /// Select a retrieval mode and use v2 output. The default keeps lexical v1 output.
+    #[arg(long, value_enum)]
+    pub retrieval: Option<Retrieval>,
     #[command(flatten)]
     pub policy: Filter,
     /// Workspace-relative changed file. Repeatable.
@@ -282,6 +300,10 @@ impl Hints {
     /// Replace file-provided paths only when the caller supplied path flags.
     pub fn apply(self, r: &mut Request) {
         self.policy.apply(r);
+        if self.retrieval.is_some() {
+            r.schema = "request.v2".into();
+            r.retrieval = self.retrieval;
+        }
         if !self.paths.is_empty() {
             r.paths = self.paths;
         }
@@ -295,7 +317,7 @@ impl Hints {
 /// Inputs for combining a request file with explicit command-line overrides.
 #[derive(Args)]
 pub(super) struct Pack {
-    /// Supply a request.v1 object. Use - for stdin.
+    /// Supply a request.v1 or request.v2 object. Use - for stdin.
     #[arg(long, value_name = "FILE")]
     pub request: Option<PathBuf>,
     #[arg(long, value_name = "TEXT", conflicts_with = "task_file")]

@@ -24,6 +24,7 @@ schemas/v1/eval.v1.json
 schemas/v1/get.v1.json
 schemas/v1/handoff.v1.json
 schemas/v1/impact.v1.json
+schemas/v1/index.v1.json
 schemas/v1/init.v1.json
 schemas/v1/packet.v1.json
 schemas/v1/proposal-evidence.v1.json
@@ -45,6 +46,12 @@ schemas/v1/wiki-plan.v1.json
 schemas/v1/wiki-render.v1.json
 schemas/v1/wiki-update.v1.json
 schemas/v1/wiki-validation.v1.json
+schemas/v2/packet.v2.json
+schemas/v2/request.v2.json
+schemas/v2/search.v2.json
+schemas/v2/trial-observation.v2.json
+schemas/v2/trial-session.v2.json
+schemas/v2/trials.v2.json
 skills/openctx-author/SKILL.md
 skills/openctx-workflow/SKILL.md
 src/adapters/fs/mod.rs
@@ -79,6 +86,12 @@ src/retrieval/rank.rs
 src/review/drift.rs
 src/review/mod.rs
 src/review/proposal.rs
+src/semantic/cache.rs
+src/semantic/mod.rs
+src/semantic/offline.rs
+src/semantic/passages.rs
+src/semantic/store.rs
+src/semantic/tests.rs
 src/setup/hook.rs
 src/setup/mod.rs
 src/setup/settings.rs

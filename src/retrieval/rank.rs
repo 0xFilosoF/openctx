@@ -2,7 +2,10 @@
 
 use {
     super::*,
-    crate::index::{Terms, query},
+    crate::{
+        index::{Terms, query},
+        semantic::{Provider, Route, Support},
+    },
 };
 
 /// Compare the full selection policy with the lexical baseline on the same index.
@@ -27,6 +30,7 @@ pub(crate) struct Hit {
     pub parents: BTreeSet<String>,
     pub terms: Vec<String>,
     pub redirects: Vec<String>,
+    pub support: Option<Support>,
 }
 
 /// Round scores to millionths for sorting and wire output.
@@ -36,6 +40,9 @@ pub(crate) fn micros(score: f64) -> u64 {
 impl Hit {
     /// Keep the component order aligned with the reason labels and explanation fields.
     fn weights(&self) -> [f64; 6] {
+        if self.support.is_some() {
+            return [0.; 6];
+        }
         [
             self.lexical,
             if self.exact { 1. } else { 0. },
@@ -48,15 +55,17 @@ impl Hit {
 
     /// Sum the unrounded weights before converting the total to millionths.
     pub fn score(&self) -> u64 {
-        micros(self.weights().iter().sum())
+        self.support
+            .as_ref()
+            .map_or_else(|| micros(self.weights().iter().sum()), |s| s.cosine_micros)
     }
 
     /// Rank mandatory documents first, then exact names and path matches, then the rest,
     /// each by total score. BM25 has no upper bound, so fixed weights alone cannot keep
     /// a rule for the changed files above unrelated text matches.
-    fn priority(&self) -> (bool, bool, u64) {
+    fn priority(&self) -> (bool, bool, bool, u64) {
         let named = self.exact || !self.patterns.is_empty();
-        (self.required, named, self.score())
+        (self.required, named, self.support.is_some(), self.score())
     }
 
     /// Label positive signals and include mandatory status assigned during packet fitting.
@@ -64,6 +73,9 @@ impl Hit {
         let mut reasons = Vec::new();
         if required {
             reasons.push("required")
+        }
+        if self.support.is_some() {
+            reasons.push("semantic");
         }
         for (signal, weight) in ["lexical", "exact", "path", "role", "trust", "graph"]
             .into_iter()
@@ -87,8 +99,8 @@ impl Hit {
     }
 
     /// Determine whether a document can seed expansion. Trust and role alone cannot seed it.
-    fn seed(&self) -> bool {
-        self.required || self.direct()
+    pub(crate) fn seed(&self) -> bool {
+        self.required || self.direct() || self.support.is_some()
     }
 
     /// A mandatory ID alone does not count as an independent discovery match.
@@ -103,6 +115,16 @@ pub(crate) struct Ranked {
     pub gaps: BTreeMap<&'static str, usize>,
     pub terms: Terms,
     pub groups: Groups,
+    pub route: Option<Route>,
+}
+
+impl Ranked {
+    pub fn no_match(&self) -> Error {
+        match &self.route {
+            Some(route) => Error::no_match().details(json!({"retrieval":route})),
+            None => Error::no_match(),
+        }
+    }
 }
 
 /// Search returns direct candidates only, even when the workspace enables link expansion.
@@ -118,6 +140,7 @@ pub(crate) fn rank(
     req: &Resolved,
     strategy: Strategy,
     purpose: Purpose,
+    provider: Option<&dyn Provider>,
 ) -> Result<Ranked> {
     req.check_scope()?;
     let full = strategy == Strategy::Full;
@@ -155,11 +178,24 @@ pub(crate) fn rank(
     if full {
         exact_matches(index, req, &normalized, &excluded, &mut docs, &mut gaps);
     }
-    index.bm25(&mut terms, &excluded, |i, word, score| {
-        docs[i].lexical += score;
-        docs[i].terms.push(word.to_owned());
+    let mode = req.retrieval.filter(|mode| {
+        *mode != Retrieval::Lexical
+            && !req.task.trim().is_empty()
+            && !qualified(req.task.trim())
+            && !index
+                .exact
+                .get(&normalized)
+                .is_some_and(|ids| ids.iter().any(|&i| excluded[i] == Some("deprecated")))
+            && !docs
+                .iter()
+                .any(|h| excluded[h.doc].is_none() && (h.exact || !h.patterns.is_empty()))
     });
-    let mut seeds = Vec::new();
+    if mode != Some(Retrieval::Semantic) {
+        index.bm25(&mut terms, &excluded, |i, word, score| {
+            docs[i].lexical += score;
+            docs[i].terms.push(word.to_owned());
+        });
+    }
     for (i, h) in docs.iter().enumerate() {
         if !h.lexical.is_finite() {
             return Err(Error::new(1, "INTERNAL", "Non-finite score."));
@@ -169,21 +205,81 @@ pub(crate) fn rank(
             Some(reason) if h.seed() || !h.terms.is_empty() => {
                 *gaps.entry(reason).or_default() += 1
             }
-            None if h.seed() => seeds.push(i),
             _ => {}
         }
     }
-    if req.expand && full && purpose == Purpose::Packet {
-        expand(index, &excluded, &mut docs, seeds);
-    }
-    docs.retain(|h| excluded[h.doc].is_none() && (h.seed() || !h.parents.is_empty()));
-    docs.sort_unstable_by_key(|h| (std::cmp::Reverse(h.priority()), h.doc));
-    Ok(Ranked {
+    // Decide once, before graph expansion and packet admission. A weak independent
+    // BM25 match counts even when it happens to be a mandatory root.
+    let attempt = mode.filter(|m| {
+        *m == Retrieval::Semantic || !docs.iter().any(|h| excluded[h.doc].is_none() && h.direct())
+    });
+    let mut ranked = Ranked {
         hits: docs,
         gaps,
         terms,
         groups,
-    })
+        route: req.retrieval.map(Route::lexical),
+    };
+    if let Some(mode) = attempt {
+        // A fallback may have a shorter lexical receipt when no provider is
+        // available. Preflight its mandatory text before attempting discovery,
+        // then let the fitter charge the actual route once the result is known.
+        if mode == Retrieval::Semantic {
+            ranked.route = Some(Route::semantic(mode));
+        }
+        match discover(index, req, &excluded, provider, &mut ranked) {
+            Ok(()) => {
+                if mode == Retrieval::Fallback {
+                    ranked.route = Some(Route::semantic(mode));
+                }
+                ranked.terms.clear();
+            }
+            Err(e) if mode == Retrieval::Fallback && e.code == "SEMANTIC_UNAVAILABLE" => {
+                ranked.route = Some(Route::degraded(&e));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    let docs = &mut ranked.hits;
+    if req.expand && full && purpose == Purpose::Packet {
+        let seeds = docs
+            .iter()
+            .filter(|h| excluded[h.doc].is_none() && h.seed())
+            .map(|h| h.doc)
+            .collect();
+        expand(index, &excluded, docs, seeds);
+    }
+    docs.retain(|h| excluded[h.doc].is_none() && (h.seed() || !h.parents.is_empty()));
+    docs.sort_unstable_by_key(|h| (std::cmp::Reverse(h.priority()), h.doc));
+    Ok(ranked)
+}
+
+/// Never let a vector replace, outrank or inflate a mandatory group.
+fn discover(
+    index: &Index,
+    req: &Resolved,
+    excluded: &[Option<&str>],
+    provider: Option<&dyn Provider>,
+    ranked: &mut Ranked,
+) -> Result<()> {
+    let mut eligible: Vec<_> = excluded.iter().map(Option::is_none).collect();
+    if !ranked.groups.is_empty() {
+        crate::packet::preflight(index, req, ranked)?;
+        for (&root, group) in &ranked.groups {
+            eligible[root] = false;
+            for &dep in group.dependencies.keys() {
+                eligible[dep] = false;
+            }
+        }
+    }
+    let provider =
+        provider.ok_or_else(|| Error::usage("Vector retrieval requires a workspace provider."))?;
+    for (doc, support) in provider.discover(index, &req.task, &eligible)? {
+        if eligible.get(doc) == Some(&true) {
+            ranked.hits[doc].support = Some(support);
+        }
+    }
+    Ok(())
 }
 
 /// Follow exact aliases without broadening the caller's scope.

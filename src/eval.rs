@@ -180,7 +180,7 @@ impl Trial {
         let mut position = None;
         let compute = || {
             req.verify(&index.snapshot)?;
-            retrieval::rank(index, req, strategy, retrieval::Purpose::Packet)
+            retrieval::rank(index, req, strategy, retrieval::Purpose::Packet, None)
         };
         let result = compute().and_then(|ranking| {
             ranked = ranking
@@ -297,7 +297,7 @@ pub(crate) fn evaluate(
             .details(json!({"line":offset+1}))
         };
         let mut case: Case = serde_json::from_str(line).map_err(|_| invalid())?;
-        if !case.validate() || !ids.insert(case.id.clone()) {
+        if case.request.schema != "request.v1" || !case.validate() || !ids.insert(case.id.clone()) {
             return Err(invalid());
         }
         let at = instant(&case.as_of).ok_or_else(invalid)?;

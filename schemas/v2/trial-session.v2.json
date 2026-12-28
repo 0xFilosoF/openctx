@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "arm": {
+      "const": "F"
+    },
+    "as_of": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "binary": {
+      "type": "string"
+    },
+    "client": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "enum": [
+            "codex",
+            "claude",
+            "opencode",
+            "pi"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "name"
+      ],
+      "type": "object"
+    },
+    "code_ref": {
+      "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+      "type": "string"
+    },
+    "controls": {
+      "additionalProperties": false,
+      "properties": {
+        "acceptance": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "permissions": {
+          "type": "string"
+        },
+        "safety": {
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model",
+        "safety",
+        "permissions",
+        "acceptance",
+        "timeout_seconds"
+      ],
+      "type": "object"
+    },
+    "id": {
+      "type": "string"
+    },
+    "paths": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "retrieval": {
+      "const": "fallback"
+    },
+    "schema": {
+      "const": "trial-session.v2"
+    },
+    "task": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "task",
+    "paths",
+    "as_of",
+    "code_ref",
+    "controls",
+    "client",
+    "arm",
+    "binary",
+    "retrieval"
+  ],
+  "title": "openctx trial-session.v2",
+  "type": "object"
+}
