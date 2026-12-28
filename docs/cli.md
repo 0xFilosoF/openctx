@@ -242,16 +242,19 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --root <DIR>
-          Select or create a relative OKF directory. Explicit roots skip collection
+          Select or create an OKF directory. Collect there only with --path
 
       --config <FILE>
           Use this workspace file instead of discovery. Excludes --bundle
 
-      --empty
-          Skip Git evidence. Never clear an existing directory
+      --path <FILE>
+          Add review references for these tracked files and related tests or docs. Repeatable
 
       --bundle <DIR>
           Read one OKF root with defaults, bypassing workspace policies
+
+      --empty
+          Skip Git evidence. Never clear an existing directory
 
       --dry-run
           Preview the selected root, evidence and file changes without writing

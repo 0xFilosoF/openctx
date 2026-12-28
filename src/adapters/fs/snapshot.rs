@@ -95,7 +95,7 @@ impl Walk {
             if !self.entries.insert(key.clone()) {
                 return Err(changed());
             }
-            if self.entries.len() > 200_000 {
+            if self.entries.len() > MAX_ENTRIES {
                 return Err(Error::limit("Too many bundle entries."));
             }
             if m.is_dir() {

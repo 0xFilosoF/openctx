@@ -1,7 +1,7 @@
 # Choosing CLI flags
 
 See the [generated reference](cli.md) for all commands, accepted values and
-defaults. This guide covers how options interact in 0.3.0-rc.1.
+defaults. This guide covers how options interact in 0.3.0-rc.2.
 
 ## Setup and discovery
 
@@ -9,7 +9,8 @@ defaults. This guide covers how options interact in 0.3.0-rc.1.
 | --- | --- |
 | Preview a local workspace | `init --dry-run --format json` lists candidate sources and planned files. |
 | Create a workspace | `init` collects draft references once. `--empty` skips Git and preserves existing content. |
-| Use an existing bundle | `init --root DIR` adopts or creates the directory. Explicit roots skip Git. |
+| Collect evidence for one area | `init --path src/send.rs --path tests/send.rs` adds references for tracked files. Use `--dry-run` to inspect the plan. Incompatible with `--empty`. |
+| Use an existing bundle | `init --root DIR` adopts or creates the directory. Explicit roots skip Git unless paired with `--path`. |
 | Connect an agent | `add AGENT` uses the same discovery. `--root DIR` must exist. `--empty` skips Git. `--no-mcp` and `--no-hooks` opt out independently. |
 | Inspect or remove settings | `status` checks local readiness. `remove AGENT` keeps knowledge and hand edits. Both add and remove support `--dry-run`. |
 | Manage Skills alone | `skill print [SKILL]` writes Markdown. `skill install --target TARGET [--dry-run] [--replace]` and `skill check --target TARGET` manage project files. |

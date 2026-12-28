@@ -88,9 +88,12 @@ pub(super) enum Action {
     Status,
     /// Adopt an existing OKF bundle or prepare review drafts from local Git.
     Init {
-        /// Select or create a relative OKF directory. Explicit roots skip collection.
+        /// Select or create an OKF directory. Collect there only with --path.
         #[arg(long, value_name = "DIR")]
         root: Option<String>,
+        /// Add review references for these tracked files and related tests or docs. Repeatable.
+        #[arg(long = "path", value_name = "FILE", conflicts_with = "empty")]
+        paths: Vec<String>,
         /// Skip Git evidence. Never clear an existing directory.
         #[arg(long)]
         empty: bool,

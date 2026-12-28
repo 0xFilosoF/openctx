@@ -1,5 +1,6 @@
 //! One-command, project-scoped setup and read-only capability checks.
 
+mod evidence;
 pub(crate) mod hook;
 mod initial;
 mod settings;
@@ -438,9 +439,9 @@ pub(crate) fn run(
         (Config::single(fs::DEFAULT_ROOT.into()), false)
     };
     let seeded = if collect && !configured && !exists {
-        initial::collect(&root, &mut plan)?
+        evidence::collect(&root, &mut plan, &config, &config.bundles[0], &[])?
     } else {
-        initial::Collection::default()
+        evidence::Collection::default()
     };
     let mut managed = vec![RECEIPT.to_owned(), fs::CONFIG.to_owned()];
     managed.extend(receipt.assets().into_keys());
@@ -510,13 +511,11 @@ pub(crate) fn run(
     let next_action = if action == "remove" {
         "Review preserved files with openctx status."
     } else if state == "missing" {
-        "Run openctx add codex or openctx add claude."
+        "Run openctx add claude for Claude Code or openctx add codex for Codex."
     } else if state == "degraded" {
         "Review local configuration and run openctx check."
-    } else if eligible == 0 && drafts > 0 {
-        initial::REVIEW
     } else if eligible == 0 {
-        FIRST_TASK
+        &initial::next_action(&seeded, Some(eligible), Some(drafts), dry)
     } else {
         "Ask the agent to pack the task and known paths before its first edit."
     };

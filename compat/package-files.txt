@@ -92,6 +92,7 @@ src/semantic/offline.rs
 src/semantic/passages.rs
 src/semantic/store.rs
 src/semantic/tests.rs
+src/setup/evidence.rs
 src/setup/hook.rs
 src/setup/initial.rs
 src/setup/mod.rs
