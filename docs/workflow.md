@@ -31,7 +31,7 @@ Try a bundle in place before installing integrations.
 openctx --bundle .okf/knowledge check --format json
 openctx --bundle .okf/knowledge search retries
 openctx --bundle .okf/knowledge pack --path src/send.rs --explain
-openctx add codex --root .okf/knowledge
+openctx add claude --root .okf/knowledge
 ```
 
 A successful text search and an empty path lookup are compatible. Look at
@@ -138,9 +138,9 @@ discovery path when testing rollback.
 ## Project setup
 
 ```sh
-openctx add codex
+openctx add claude
 openctx status --format json
-openctx remove codex --dry-run
+openctx remove claude --dry-run
 ```
 
 Run in a trusted checkout with the installed binary on PATH. The nearest
@@ -153,8 +153,8 @@ empty workspace give the returned first task to `openctx-author`.
 
 | Agent | Project location | Reader and author | Edit fallback |
 | --- | --- | --- | --- |
-| `codex` | [Trusted project MCP](https://developers.openai.com/codex/mcp/) in `.codex/config.toml` | `.agents/skills` | [Hooks](https://developers.openai.com/codex/hooks/) in `.codex/hooks.json` |
 | `claude` | [Project MCP](https://code.claude.com/docs/en/mcp) in `.mcp.json` | `.claude/skills` | [Hooks](https://code.claude.com/docs/en/hooks) in `.claude/settings.json` |
+| `codex` | [Trusted project MCP](https://developers.openai.com/codex/mcp/) in `.codex/config.toml` | `.agents/skills` | [Hooks](https://developers.openai.com/codex/hooks/) in `.codex/hooks.json` |
 | `opencode` | [Local MCP](https://opencode.ai/docs/mcp-servers/) in `opencode.json` or existing `opencode.jsonc` | `.agents/skills` | Skill and CLI |
 | `pi` | [Project MCP](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md) in `.pi/mcp.json` with direct exposure | `.agents/skills` | Skill and CLI |
 
