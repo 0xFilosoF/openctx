@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "as_of": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "code_base": {
+      "anyOf": [
+        {
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "code_ref": {
+      "anyOf": [
+        {
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "findings": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "changed_paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "deleted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "direct": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "lines": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sha256": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "sources": {
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "resource"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "file",
+                  "sha256",
+                  "lines",
+                  "sources"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+            "type": "string"
+          },
+          "lost_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "next_action": {
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "protected": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "references": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reviewed_code": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "commit": {
+                    "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+                    "type": "string"
+                  },
+                  "repository": {
+                    "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "since_review": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "clean",
+              "review_needed",
+              "unknown",
+              "invalid"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "reasons",
+          "next_action",
+          "protected",
+          "owner",
+          "evidence",
+          "reviewed_code",
+          "direct",
+          "changed_paths",
+          "since_review",
+          "deleted",
+          "lost_patterns",
+          "references"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "gate": {
+      "additionalProperties": false,
+      "properties": {
+        "blocking": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "enforced": {
+          "type": "boolean"
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enforced",
+        "passed",
+        "blocking"
+      ],
+      "type": "object"
+    },
+    "heads": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "type": "object"
+    },
+    "matched_policies": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "paths": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "repository": {
+      "pattern": "^[a-z][a-z0-9-]{0,31}$",
+      "type": "string"
+    },
+    "schema": {
+      "const": "drift.v1"
+    },
+    "snapshot_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "unresolved": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "snapshot_id",
+    "as_of",
+    "code_base",
+    "code_ref",
+    "repository",
+    "heads",
+    "paths",
+    "matched_policies",
+    "unresolved",
+    "findings",
+    "warnings",
+    "gate"
+  ],
+  "title": "openctx drift.v1",
+  "type": "object"
+}

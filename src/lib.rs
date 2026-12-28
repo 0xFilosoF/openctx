@@ -62,6 +62,7 @@ mod index;
 mod okf;
 mod packet;
 mod retrieval;
+mod review;
 mod setup;
 mod skill;
 

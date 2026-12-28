@@ -134,6 +134,43 @@ pub(super) enum Action {
         #[command(flatten)]
         git: Git,
     },
+    /// Prepare a read-only review handoff for changed code and cited decisions.
+    Propose {
+        #[arg(long = "path", value_name = "FILE")]
+        paths: Vec<String>,
+        #[command(flatten)]
+        git: Git,
+        /// Pin the full code commit for a path-only handoff.
+        #[arg(long, value_name = "COMMIT", conflicts_with = "base")]
+        code_ref: Option<String>,
+        /// Add a rule selected by the reviewer, including a drift finding.
+        #[arg(long = "rule", value_name = "ID")]
+        rules: Vec<String>,
+        /// Read a proposal-evidence.v1 file, or - for stdin.
+        #[arg(long, value_name = "FILE")]
+        evidence: Option<PathBuf>,
+        #[arg(long, value_name = "SHA256")]
+        expect_snapshot: Option<String>,
+    },
+    /// Compare committed changes and each rule's last reviewed code revision.
+    Drift {
+        /// Compare the head against its merge base with this revision.
+        #[arg(long, value_name = "REV")]
+        base: String,
+        #[arg(long, value_name = "REV", default_value = "HEAD")]
+        head: String,
+        /// Repository identity to associate with this workspace.
+        #[arg(long, value_name = "NAME", default_value = "workspace")]
+        repository: String,
+        /// Authorize an additional local checkout at its HEAD. Repeatable.
+        #[arg(long = "repo", value_name = "NAME=DIR")]
+        repos: Vec<String>,
+        #[arg(long, value_name = "SHA256")]
+        expect_snapshot: Option<String>,
+        /// Fail on unresolved findings for matched policy roots and prerequisites.
+        #[arg(long)]
+        gate: bool,
+    },
     /// Measure retrieval and delivery on fixed JSONL cases.
     Eval {
         #[arg(long, value_name = "FILE")]

@@ -22,6 +22,8 @@ Commands:
   get      Read one qualified ID, following replacements by default
   pack     Select task evidence and fit the entire response to a budget
   impact   Map changed files to affected rules and their inbound links
+  propose  Prepare a read-only review handoff for changed code and cited decisions
+  drift    Compare committed changes and each rule's last reviewed code revision
   eval     Measure retrieval and delivery on fixed JSONL cases
   skill    Manage the optional project-scoped agent Skills
 
@@ -637,6 +639,117 @@ Options:
 
       --as-of <INSTANT>
           Freeze evaluation time at an RFC 3339 instant
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx propose`
+
+```text
+Prepare a read-only review handoff for changed code and cited decisions
+
+Usage: openctx propose [OPTIONS]
+
+Options:
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --path <FILE>
+
+
+      --base <REV>
+          Add paths changed since the merge base with this local revision
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --head <REV>
+          End revision, defaulting to HEAD
+
+      --code-ref <COMMIT>
+          Pin the full code commit for a path-only handoff
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --rule <ID>
+          Add a rule selected by the reviewer, including a drift finding
+
+      --evidence <FILE>
+          Read a proposal-evidence.v1 file, or - for stdin
+
+      --stats
+          Print elapsed time and measured output size to stderr
+
+      --expect-snapshot <SHA256>
+
+
+      --no-color
+          Disable terminal colors
+
+  -h, --help
+          Print help
+```
+
+## `openctx drift`
+
+```text
+Compare committed changes and each rule's last reviewed code revision
+
+Usage: openctx drift [OPTIONS] --base <REV>
+
+Options:
+      --base <REV>
+          Compare the head against its merge base with this revision
+
+  -C <DIR>
+          Resolve file arguments and discovery from DIR
+
+      --config <FILE>
+          Read a specific workspace configuration
+
+      --head <REV>
+          [default: HEAD]
+
+      --bundle <DIR>
+          Use a single local OKF root with default settings
+
+      --repository <NAME>
+          Repository identity to associate with this workspace
+
+          [default: workspace]
+
+      --format <FORMAT>
+          Emit JSON, or Markdown for pack and get
+
+          [possible values: md, json]
+
+      --repo <NAME=DIR>
+          Authorize an additional local checkout at its HEAD. Repeatable
+
+      --as-of <INSTANT>
+          Freeze evaluation time at an RFC 3339 instant
+
+      --expect-snapshot <SHA256>
+
+
+      --gate
+          Fail on unresolved findings for matched policy roots and prerequisites
 
       --stats
           Print elapsed time and measured output size to stderr

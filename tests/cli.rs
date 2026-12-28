@@ -88,6 +88,8 @@ mod policies;
 mod reader;
 #[path = "cli/retrieval.rs"]
 mod retrieval;
+#[path = "cli/review.rs"]
+mod review;
 #[path = "cli/setup.rs"]
 mod setup;
 

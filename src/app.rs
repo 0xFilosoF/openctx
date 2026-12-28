@@ -11,10 +11,7 @@ use {
         packet::{self, Rendered},
         retrieval::{self, Strategy},
     },
-    std::{
-        collections::{BTreeMap, BTreeSet},
-        path::Path,
-    },
+    std::path::Path,
     time::OffsetDateTime,
 };
 
@@ -220,56 +217,7 @@ impl Workspace {
     /// Map changed paths to matching rules and the rules that link to or require them.
     /// Missing and malformed Markdown files under configured roots are reported separately.
     pub(crate) fn impact(&self, req: &Resolved) -> Result<Value> {
-        let index = &self.index;
-        let mut unresolved = BTreeSet::new();
-        for path in &req.paths {
-            if path.ends_with(".md")
-                && index
-                    .config
-                    .bundles
-                    .iter()
-                    .any(|b| b.root == "." || path.starts_with(&format!("{}/", b.root)))
-            {
-                unresolved.insert(path.as_str());
-            }
-        }
-        let mut direct = BTreeMap::new();
-        let mut indirect = BTreeMap::<usize, Vec<&str>>::new();
-        let describe = |i: usize| {
-            let d = &index.docs[i];
-            json!({"id":d.id,"file":d.file,"owner":d.metadata["x-openctx-owner"].as_str(),"status":d.status})
-        };
-        for (i, d) in index.docs.iter().enumerate() {
-            let file_changed = unresolved.remove(d.file.as_str());
-            let patterns = d.matched(&req.paths);
-            if file_changed || !patterns.is_empty() {
-                let mut v = describe(i);
-                v["patterns"] = json!(patterns);
-                v["file_changed"] = json!(file_changed);
-                direct.insert(i, v);
-                for &j in &index.reverse[i] {
-                    indirect.entry(j).or_default().push(&d.id);
-                }
-            }
-        }
-        unresolved.retain(|path| {
-            !index.markdown_files.contains(*path) || index.errors().any(|d| d.file == **path)
-        });
-        let inbound: Vec<_> = indirect
-            .into_iter()
-            .filter(|(i, _)| !direct.contains_key(i))
-            .map(|(i, ids)| {
-                let mut item = describe(i);
-                item["references"] = json!(ids);
-                item
-            })
-            .collect();
-        Ok(
-            json!({"schema":"impact.v1","snapshot_id":index.snapshot,"paths":req.paths,
-            "code_base":req.comparison.as_ref().map(|r|&r.base),"code_ref":req.comparison.as_ref().map(|r|&r.head),
-            "scope":if req.comparison.is_some(){"Committed changes and explicit paths. Unstaged and untracked changes are excluded. Knowledge is local."}else{"Explicit paths and local knowledge."},
-            "direct":direct.into_values().collect::<Vec<_>>(),"indirect":inbound,"unresolved":unresolved,"warnings":index.warnings()}),
-        )
+        Ok(crate::review::Scope::collect(&self.index, req).impact(&self.index, req))
     }
 }
 

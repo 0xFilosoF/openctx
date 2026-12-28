@@ -294,6 +294,53 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
             let req = resolve(&p, request, &git)?;
             Workspace::load(p)?.impact(&req)?
         }
+        Action::Propose {
+            paths,
+            git,
+            code_ref,
+            rules,
+            evidence,
+            expect_snapshot,
+        } => {
+            if paths.is_empty() && git.base.is_none() && rules.is_empty() {
+                return Err(Error::usage("Supply --path, --base or --rule."));
+            }
+            let p = project()?;
+            request.task = Some("propose".into());
+            request.paths = paths;
+            request.expect_snapshot = expect_snapshot;
+            let req = resolve(&p, request, &git)?.with_policies(&p.config);
+            let input = evidence
+                .map(|path| read(&cwd, path, MAX_BYTES))
+                .transpose()?;
+            crate::review::proposal::propose(
+                &Workspace::load(p)?.index,
+                &req,
+                code_ref.as_deref(),
+                rules,
+                input.as_deref(),
+            )?
+        }
+        Action::Drift {
+            base,
+            head,
+            repository,
+            repos,
+            expect_snapshot,
+            gate,
+        } => {
+            use crate::review::drift;
+            let p = project()?;
+            request.task = Some("drift".into());
+            request.expect_snapshot = expect_snapshot;
+            let comparison = crate::adapters::git::compare(&p.root, &base, &head)?;
+            let histories =
+                drift::Repositories::open(&p.root, &comparison.head, &cwd, repository, repos)?;
+            let req = request
+                .resolve(&p.config, now, Some(comparison))?
+                .with_policies(&p.config);
+            drift::report(&Workspace::load(p)?.index, &req, histories, gate)?
+        }
         Action::Eval {
             cases,
             strategy,
