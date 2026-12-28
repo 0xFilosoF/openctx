@@ -15,7 +15,9 @@ explicit roots or `--empty`. A preview plans the same writes at the same HEAD.
 
 Inspect tracked paths at a pinned HEAD and at most 1,000 non-merge commits
 with additions or modifications. Flag shallow history and truncation.
-Ignore bulk changes above 32 surviving paths for associations. Retain up
+Ignore bulk changes above 32 surviving paths or eight recognized implementation
+files for associations. Cite the narrowest joint change, preferring the newest
+on ties. See [scoped collection](0019-scoped-collection.md). Retain up
 to eight co-changed implementation paths with commit references per item.
 Select at most twelve sources by kind, presence of associations, frequency
 and path. Prefer glossaries, decisions, agent instructions, tests and guides

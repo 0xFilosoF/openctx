@@ -895,3 +895,65 @@ fn scoped_init_in_a_nested_workspace_cites_the_repo_path_and_ignores_siblings() 
     assert!(!draft.contains("test_outside"));
     assert!(ids(&ok(&cwd, &["pack", "--path", "src/a.py", "--allow-drafts"])).contains(&id));
 }
+
+#[test]
+fn scoped_init_cites_the_focused_change_and_skips_cross_module_rewrites() {
+    use super::git::{commit, git};
+    if std::process::Command::new("git")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        return;
+    }
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    git(cwd, &["init", "-q"]);
+    write(cwd, "src/cache.py", "mode = 1");
+    write(cwd, "tests/test_cache.py", "def test_mode(): pass");
+    commit(cwd, "fix cache permissions");
+    let fix = git(cwd, &["rev-parse", "HEAD"]);
+    write(cwd, "src/cache.py", "mode = 2");
+    write(cwd, "tests/test_cache.py", "def test_mode(): return");
+    write(cwd, "notes.txt", "more changes");
+    commit(cwd, "later and broader");
+    for i in 0..8 {
+        write(cwd, &format!("src/module{i}.py"), "formatted = True");
+    }
+    write(cwd, "src/cache.py", "mode=2");
+    write(cwd, "tests/test_cache.py", "def test_mode():return");
+    write(cwd, "tests/test_xml.py", "def test_xml():pass");
+    commit(cwd, "format many modules");
+    let global = tempdir().unwrap();
+    git(
+        cwd,
+        &[
+            "worktree",
+            "add",
+            "--detach",
+            global.path().to_str().unwrap(),
+            "HEAD",
+        ],
+    );
+    ok(global.path(), &["init"]);
+    let packet = ok(
+        global.path(),
+        &["pack", "--allow-drafts", "--path", "src/cache.py"],
+    );
+    assert_eq!(ids(&packet).len(), 1);
+    assert!(
+        packet["items"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains(fix.trim())
+    );
+    let created = ok(cwd, &["init", "--path", "src/cache.py"]);
+    let selected = created["collection"]["selected"].as_array().unwrap();
+    assert_eq!(selected.len(), 2);
+    assert_eq!(selected[1]["source"], "tests/test_cache.py");
+    let id = selected[1]["id"].as_str().unwrap();
+    let review = ok(cwd, &["get", id, "--original"]);
+    assert!(review["body"].as_str().unwrap().contains(fix.trim()));
+    let explicit = ok(cwd, &["init", "--path", "tests/test_xml.py"]);
+    assert_eq!(explicit["collection"]["added"], 1);
+}

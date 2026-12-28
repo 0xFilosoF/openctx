@@ -11,7 +11,12 @@ Use supported source files, tests and conventional documentation at HEAD.
 Exclude configured knowledge roots. Each direct input gets a reference.
 Fill remaining slots with tests or docs that changed alongside the named
 implementation files in a non-bulk commit. Favor smaller changes, then
-source kind and joint frequency. Prefer conventional matching test names
+source kind and joint frequency. Cite the narrowest joint change for each
+implementation, preferring the newest on a tie. Skip implicit links from
+commits that touch more than eight recognized implementation files before
+filtering by scope. Such a change exceeds the per-record association limit
+and can make unrelated tests appear relevant. Explicit paths still work.
+Prefer conventional matching test names
 when those signals tie. A filename alone cannot create a link. No source body or commit message is copied.
 
 Include tracked CLAUDE.md and AGENTS.md as instruction references. Keep their
@@ -32,8 +37,7 @@ The default target is `.openctx/knowledge`. Adding references to another
 store requires explicitly naming it. Block writes when the store would
 make drafts visible by default. Validate additions against workspace limits
 and stage all creates in the existing no-clobber transaction. A preview
-performs the same checks. Normal `init` keeps its previous selection and
-repeat behavior. `add` continues to collect only on first setup.
+performs the same checks. First setup uses the same association filter. Repeat setup\nstill preserves prior selections. `add` continues to collect only on first setup.
 
 The CLI tests cover a full global sample, narrowly co-changed tests,
 untracked paths, preview, scoped repeats, aliases, limits, and review.
