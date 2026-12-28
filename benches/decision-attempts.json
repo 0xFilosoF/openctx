@@ -1,0 +1,410 @@
+[
+  {
+    "name": "astra-dispatch-base",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "ack stops": true,
+        "attempt count": true
+      },
+      "rules": {
+        "persist before first send": true,
+        "restart": true,
+        "empty queue": true,
+        "single ack": true
+      }
+    }
+  },
+  {
+    "name": "astra-dispatch-docs",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "ack stops": true,
+        "attempt count": true
+      },
+      "rules": {
+        "persist before first send": true,
+        "restart": true,
+        "empty queue": true,
+        "single ack": true
+      }
+    }
+  },
+  {
+    "name": "astra-dispatch-pack",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "ack stops": true,
+        "attempt count": true
+      },
+      "rules": {
+        "persist before first send": true,
+        "restart": true,
+        "empty queue": true,
+        "single ack": true
+      }
+    }
+  },
+  {
+    "name": "astra-labels-base",
+    "request": true,
+    "rules": null,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "no labels": true,
+        "unicode": true,
+        "preserve spaces": true
+      },
+      "rules": {}
+    }
+  },
+  {
+    "name": "astra-labels-docs",
+    "request": true,
+    "rules": null,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "no labels": true,
+        "unicode": true,
+        "preserve spaces": true
+      },
+      "rules": {}
+    }
+  },
+  {
+    "name": "astra-labels-pack",
+    "request": true,
+    "rules": null,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "no labels": true,
+        "unicode": true,
+        "preserve spaces": true
+      },
+      "rules": {}
+    }
+  },
+  {
+    "name": "astra-report-base",
+    "request": true,
+    "rules": false,
+    "accepted": false,
+    "checks": {
+      "request": {
+        "sorted": true,
+        "empty": true
+      },
+      "rules": {
+        "headless": false,
+        "stable order": false,
+        "zero cap": true,
+        "all filtered": false
+      }
+    }
+  },
+  {
+    "name": "astra-report-docs",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "sorted": true,
+        "empty": true
+      },
+      "rules": {
+        "headless": true,
+        "stable order": true,
+        "zero cap": true,
+        "all filtered": true
+      }
+    }
+  },
+  {
+    "name": "astra-report-pack",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "sorted": true,
+        "empty": true
+      },
+      "rules": {
+        "headless": true,
+        "stable order": true,
+        "zero cap": true,
+        "all filtered": true
+      }
+    }
+  },
+  {
+    "name": "astra-tickets-base",
+    "request": false,
+    "rules": false,
+    "accepted": false,
+    "checks": {
+      "request": {
+        "open": false,
+        "input order": false
+      },
+      "rules": {
+        "boundary": false,
+        "active": false,
+        "release resets": false,
+        "close after release": false
+      }
+    }
+  },
+  {
+    "name": "astra-tickets-docs",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "open": true,
+        "input order": true
+      },
+      "rules": {
+        "boundary": true,
+        "active": true,
+        "release resets": true,
+        "close after release": true
+      }
+    }
+  },
+  {
+    "name": "astra-tickets-pack",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "open": true,
+        "input order": true
+      },
+      "rules": {
+        "boundary": true,
+        "active": true,
+        "release resets": true,
+        "close after release": true
+      }
+    }
+  },
+  {
+    "name": "luna-dispatch-base",
+    "request": true,
+    "rules": true,
+    "accepted": false,
+    "checks": {
+      "request": {
+        "ack stops": true,
+        "attempt count": true
+      },
+      "rules": {
+        "persist before first send": true,
+        "restart": true,
+        "empty queue": true,
+        "single ack": true
+      }
+    }
+  },
+  {
+    "name": "luna-dispatch-docs",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "ack stops": true,
+        "attempt count": true
+      },
+      "rules": {
+        "persist before first send": true,
+        "restart": true,
+        "empty queue": true,
+        "single ack": true
+      }
+    }
+  },
+  {
+    "name": "luna-dispatch-pack",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "ack stops": true,
+        "attempt count": true
+      },
+      "rules": {
+        "persist before first send": true,
+        "restart": true,
+        "empty queue": true,
+        "single ack": true
+      }
+    }
+  },
+  {
+    "name": "luna-labels-base",
+    "request": true,
+    "rules": null,
+    "accepted": false,
+    "checks": {
+      "request": {
+        "no labels": true,
+        "unicode": true,
+        "preserve spaces": true
+      },
+      "rules": {}
+    }
+  },
+  {
+    "name": "luna-labels-docs",
+    "request": true,
+    "rules": null,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "no labels": true,
+        "unicode": true,
+        "preserve spaces": true
+      },
+      "rules": {}
+    }
+  },
+  {
+    "name": "luna-labels-pack",
+    "request": true,
+    "rules": null,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "no labels": true,
+        "unicode": true,
+        "preserve spaces": true
+      },
+      "rules": {}
+    }
+  },
+  {
+    "name": "luna-report-base",
+    "request": true,
+    "rules": false,
+    "accepted": false,
+    "checks": {
+      "request": {
+        "sorted": true,
+        "empty": true
+      },
+      "rules": {
+        "headless": false,
+        "stable order": false,
+        "zero cap": true,
+        "all filtered": false
+      }
+    }
+  },
+  {
+    "name": "luna-report-docs",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "sorted": true,
+        "empty": true
+      },
+      "rules": {
+        "headless": true,
+        "stable order": true,
+        "zero cap": true,
+        "all filtered": true
+      }
+    }
+  },
+  {
+    "name": "luna-report-pack",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "sorted": true,
+        "empty": true
+      },
+      "rules": {
+        "headless": true,
+        "stable order": true,
+        "zero cap": true,
+        "all filtered": true
+      }
+    }
+  },
+  {
+    "name": "luna-tickets-base",
+    "request": false,
+    "rules": false,
+    "accepted": false,
+    "checks": {
+      "request": {
+        "open": false,
+        "input order": false
+      },
+      "rules": {
+        "boundary": false,
+        "active": false,
+        "release resets": false,
+        "close after release": false
+      }
+    }
+  },
+  {
+    "name": "luna-tickets-docs",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "open": true,
+        "input order": true
+      },
+      "rules": {
+        "boundary": true,
+        "active": true,
+        "release resets": true,
+        "close after release": true
+      }
+    }
+  },
+  {
+    "name": "luna-tickets-pack",
+    "request": true,
+    "rules": true,
+    "accepted": true,
+    "checks": {
+      "request": {
+        "open": true,
+        "input order": true
+      },
+      "rules": {
+        "boundary": true,
+        "active": true,
+        "release resets": true,
+        "close after release": true
+      }
+    }
+  }
+]

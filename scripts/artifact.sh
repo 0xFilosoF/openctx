@@ -19,7 +19,10 @@ src="$scratch/$package"
 prefix="$scratch/prefix"
 mkdir "$scratch/consumer"
 cd "$scratch/consumer"
-CARGO_NET_OFFLINE=true cargo install --path "$src" --root "$prefix" --locked --offline
+# Two archives can have the same version but different embedded Skills.
+# Build from the extracted sources even when the caller uses a shared target.
+CARGO_NET_OFFLINE=true cargo install --path "$src" --root "$prefix" \
+    --target-dir "$scratch/target" --locked --offline
 binary="$prefix/bin/openctx"
 # The consumer has no upstream checkout, Git, Python, network or host settings.
 run_cli() {
@@ -43,6 +46,7 @@ cmp "$src/skills/openctx-workflow/SKILL.md" printed.md
 run_cli skill install --target agents
 run_cli skill check --target agents
 cmp printed.md .agents/skills/openctx-workflow/SKILL.md
+cmp "$src/skills/openctx-author/SKILL.md" .agents/skills/openctx-author/SKILL.md
 
 # Exercise first setup without a host profile, Git checkout or client executable.
 # Removing one owner must keep shared Skills until the last removal.

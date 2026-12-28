@@ -643,20 +643,23 @@ Options:
       --as-of <INSTANT>
           Freeze knowledge queries at an RFC 3339 instant. Eval uses case clocks
 
+      --expect-policy <ID>
+          Fail unless each named workspace policy matched at least one path. Repeatable
+
       --expect-snapshot <SHA256>
           Require this snapshot digest, given as 64 lowercase hex digits
-
-      --max-bytes <MAX_BYTES>
-          Serialized byte limit including the final LF (512..1048576). Excludes token limits
 
       --stats
           Print timing and size to stderr on success. Unavailable for mcp
 
-      --budget <BUDGET>
-          Token limit (128..262144). Supply --tokenizer cl100k_base and build with tokenizer
+      --max-bytes <MAX_BYTES>
+          Serialized byte limit including the final LF (512..1048576). Excludes token limits
 
       --no-color
           Disable color in help and argument errors
+
+      --budget <BUDGET>
+          Token limit (128..262144). Supply --tokenizer cl100k_base and build with tokenizer
 
       --tokenizer <PROFILE>
           Token counting profile for --budget. Only cl100k_base is supported
