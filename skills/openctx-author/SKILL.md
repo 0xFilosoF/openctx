@@ -44,8 +44,8 @@ which behavior to protect. Never invent examples inside a real bundle.
    only for a known review date. By default openctx leaves out drafts and stale rules
    and answers a retired name with its replacement.
 6. Run openctx check --strict. Fix each error and explain each warning that stays.
-   Run openctx pack with --path set to a governed file and confirm the rule arrives
-   whole. Run openctx impact with --path set to the rule file and review each rule
+   Preview drafts with openctx pack --allow-drafts --require ID --path FILE.
+   After approval repeat with --path FILE alone and confirm the rule arrives whole. Run openctx impact with --path set to the rule file and review each rule
    that depends on it.
 7. Describe the code on the main branch. When a rule follows from a code change,
    update it after that change is merged, in a separate pull request or a later CI

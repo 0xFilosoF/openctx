@@ -23,6 +23,39 @@ The coordinator checks the first response and chooses the retry invariant. The s
 
 For a conflict example run `openctx -C fixtures/eval pack --task retention --as-of 2026-12-01T00:00:00Z` at the repository root. Compare the thirty-day guidance with the ninety-day dispute exception. If a worker cannot establish which scope applies, it should return `conflict`, cite both rules and ask the owner to resolve applicability. No implementation evidence or test success is implied.
 
+## Existing OKF
+
+Try a bundle in place before installing integrations.
+
+```sh
+openctx --bundle .okf/knowledge check --format json
+openctx --bundle .okf/knowledge search retries
+openctx --bundle .okf/knowledge pack --path src/send.rs --explain
+openctx add codex --root .okf/knowledge
+```
+
+A successful text search and an empty path lookup are compatible. Look at
+`path_mapped` in the check report. It counts concepts with a file hint,
+including drafts. Dot entries below a root are skipped. A hidden directory
+can itself be a selected root. Review diagnostics before enabling strict CI.
+For `type: code_file`, a relative `source_path` is a literal hint when
+`x-openctx-paths` is absent. See [ADR 0015](adr/0015-existing-okf.md).
+
+To require an existing concept without modifying its source, use the actual
+ID returned by search and append a policy to openctx.toml.
+
+```toml
+[[policies]]
+id = "delivery"
+paths = ["src/delivery/**"]
+require = ["local:rules/retry"]
+```
+
+Check the configuration with `openctx check --strict`. Then run
+`openctx pack --path src/delivery/send.rs --explain --format json` and
+verify the required flag, full text and ID. A CLI `--bundle` override
+bypasses workspace policies. Omit it for this test.
+
 ## Project setup
 
 ```sh

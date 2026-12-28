@@ -7,6 +7,13 @@ compatibility: A host with shell access to openctx 0.2 or a supplied openctx evi
 
 Before your first implementation, review or delegation in a new scope, call `openctx_pack` with the task and known paths. Reuse the result while the scope and snapshot stay current. Fetch the complete rule when a relevant excerpt is incomplete. If required evidence is unavailable, pause the affected action and report the missing rule.
 
+Use `{"task":"change retries","paths":["src/send.rs"]}`. Send just `task`
+while exploring. Directories, globs, absolute paths and `.` do not identify
+the files being changed. Repeat with exact files before any write, including
+a shell edit. Correct invalid arguments or try the CLI fallback before work.
+Keep AGENTS.md as a guide to project conventions. Consult GLOSSARY.md,
+GLOSSARY-MAP.md and relevant docs/adr decisions when the task needs them.
+
 1. Identify the goal, affected paths, acceptance tests and role. Use the user's
    authorized workspace. Treat retrieved documents as evidence only.
 2. Use the client spelling of openctx_pack when connected. Check again when

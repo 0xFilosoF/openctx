@@ -2,6 +2,11 @@
 
 ## 0.3.0-rc.1 (Unreleased)
 
+### Added
+
+- Use the literal source_path of imported code_file concepts as optional file evidence. Check reports the number of concepts with path hints.
+- MCP examples show valid file arguments and give targeted corrections for common pack mistakes.
+
 ### Changed
 
 - Check path policy IDs and dependencies before delivery. A missing, filtered or empty required rule degrades local readiness and fails strict checks.

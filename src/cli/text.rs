@@ -127,8 +127,9 @@ pub(super) fn report(v: &Value) -> String {
         Some("check.v1") => {
             writeln!(
                 out,
-                "{} files · {} · snapshot {}",
+                "{} files · {} with path hints · {} · snapshot {}",
                 data("files_checked"),
+                data("path_mapped"),
                 data("counts"),
                 data("snapshot_id")
             )
