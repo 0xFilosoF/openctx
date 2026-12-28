@@ -43,16 +43,23 @@ def prepare(root, task, arm):
             '---\ntype: Rule\ntitle: Alternative\nverified:\n  - by: human:fixture\n'
             '    at: "2026-11-30"\n---\nAssign a fresh identifier to each dispatch.\n')
     if arm >= "D":
+        # Set up a healthy project first. Simulate a later missing rule only
+        # for the scripted negative control, before loading a model or client.
+        if task["kind"] == "missing":
+            (folder / "refund.md").write_text("---\ntype: Rule\n---\nReview refund requests.\n")
         (root / "openctx.toml").write_text((FIXTURE / "openctx.toml").read_text() + """
-[[policies]]
-id = "refund"
-paths = ["src/refund.rs"]
-require = ["local:rules/refund"]
-
 [[policies]]
 id = "conflict"
 paths = ["src/conflict.rs"]
 require = ["local:rules/retry", "local:rules/alternative"]
+""")
+        if task["kind"] == "missing":
+            with (root / "openctx.toml").open("a") as config:
+                config.write("""
+[[policies]]
+id = "refund"
+paths = ["src/refund.rs"]
+require = ["local:rules/refund"]
 """)
 
 

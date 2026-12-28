@@ -133,6 +133,9 @@ def session(task, arm, client, repeat, binary, driver, controls, repo, model=Non
                 args += ["--no-mcp", "--no-hooks"]
             subprocess.run([binary, *args], cwd=root, capture_output=True, check=True, timeout=30)
             steps.append("openctx " + " ".join(args))
+            if not driver and task["kind"] == "missing":
+                (root / "knowledge/rules/refund.md").unlink()
+                steps.append("removed the scripted refund rule after setup")
         if arm == "F":
             env = dict(os.environ, XDG_CACHE_HOME=cache)
             profile = json.loads(subprocess.check_output(

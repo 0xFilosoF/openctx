@@ -23,7 +23,7 @@ Use the same inputs and deadlines for each arm. Pair by task, client and repetit
 
 ## Scripted baseline
 
-The [fixture](../scripts/trial_smoke.py) covers implementation, review, delegation, missing knowledge, conflicting instructions, a trivial edit, cross-language discovery and an unrelated query. Seed 321 repeats the conflict task. The harness stops at a scripted action boundary. C reads a file for the known paths. D and E call the real CLI and stdio server even for a missing rule. Neither a native hint nor an attempted lookup counts as a delivered OKF ID.
+The [fixture](../scripts/trial_smoke.py) covers implementation, review, delegation, missing knowledge, conflicting instructions, a trivial edit, cross-language discovery and an unrelated query. Seed 321 repeats the conflict task. The harness stops at a scripted action boundary. C reads a file for the known paths. D and E call the real CLI and stdio server even for a missing rule. In 0.3.0-rc.1 the scripted missing control removes its synthetic refund rule after successful setup and before retrieval. A workspace already missing a required rule fails setup. Neither a native hint nor an attempted lookup counts as a delivered OKF ID.
 
 | Client | Arm | Sessions | Retrieval before boundary | ID seen | Complete | Relevant hit | Empty false positives | Exposures | Missing knowledge | Calls |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
