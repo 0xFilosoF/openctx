@@ -1,7 +1,9 @@
 //! One-command, project-scoped setup and read-only capability checks.
 
 pub(crate) mod hook;
+mod initial;
 mod settings;
+pub(crate) use initial::init;
 
 use {
     crate::{
@@ -36,6 +38,7 @@ pub(crate) enum Operation {
     Add {
         agent: Agent,
         root: Option<String>,
+        empty: bool,
         no_mcp: bool,
         no_hooks: bool,
     },
@@ -251,7 +254,7 @@ fn workspace(
             && !config.bundles.iter().any(|b| b.root == path)
         {
             return Err(Error::usage(
-                "--root cannot change an existing workspace. Review openctx.toml.",
+                "--root cannot change an existing workspace. Review the workspace configuration.",
             ));
         }
         return Ok((config, true));
@@ -264,19 +267,12 @@ fn workspace(
         }
         path
     } else {
-        let candidates = plan.candidates()?;
-        if candidates.iter().any(|name| name != "knowledge") {
-            return Err(Error::config(
-                "Found an unconfigured OKF root. Choose the intended directory with --root.",
-            )
-            .details(json!({"candidates":candidates})));
-        }
-        "knowledge".to_owned()
+        initial::choose(plan)?
     };
     let exists = plan.has_dir(&bundle)?;
     plan.mkdir(&bundle)?;
     plan.stage(
-        "openctx.toml",
+        fs::CONFIG,
         None,
         Some(fs::initial_config(&bundle).into_bytes()),
     )?;
@@ -284,7 +280,11 @@ fn workspace(
 }
 
 /// Test a known eligible ID without printing evidence, writing rules or depending on search scores.
-fn smoke(root: &Path, config: &Config, now: OffsetDateTime) -> Result<(usize, Option<String>)> {
+fn smoke(
+    root: &Path,
+    config: &Config,
+    now: OffsetDateTime,
+) -> Result<(usize, Option<String>, usize)> {
     let ws = Workspace::load(fs::Project {
         root: root.to_owned(),
         config: config.clone(),
@@ -316,7 +316,11 @@ fn smoke(root: &Path, config: &Config, now: OffsetDateTime) -> Result<(usize, Op
             }
         }
     }
-    Ok((count, id))
+    Ok((
+        count,
+        id,
+        ws.index.docs.iter().filter(|d| d.status == "draft").count(),
+    ))
 }
 
 /// A client can override its global settings with a path inside the project.
@@ -364,9 +368,18 @@ pub(crate) fn run(
     dry: bool,
     now: OffsetDateTime,
 ) -> Result<Value> {
-    let (root, configured) = fs::location(cwd)?;
+    let (root, config_name) = fs::location(cwd)?;
+    let configured = config_name.is_some();
     let mut plan = Plan::new(&root)?;
     let status = matches!(operation, Operation::Status);
+    let collect = matches!(
+        &operation,
+        Operation::Add {
+            empty: false,
+            root: None,
+            ..
+        }
+    );
     let receipt_bytes = plan.read(RECEIPT)?;
     let mut receipt = Receipt::decode(receipt_bytes.as_deref())?;
     let (action, agent, next, explicit) = match operation {
@@ -375,6 +388,7 @@ pub(crate) fn run(
             root,
             no_mcp,
             no_hooks,
+            ..
         } => (
             "add",
             Some(agent),
@@ -387,9 +401,14 @@ pub(crate) fn run(
     let (config, exists) = if configured || next.is_some() {
         workspace(&root, configured, explicit.as_deref(), &mut plan)?
     } else {
-        (Config::single("knowledge".into()), false)
+        (Config::single(fs::DEFAULT_ROOT.into()), false)
     };
-    let mut managed = vec![RECEIPT.to_owned()];
+    let seeded = if collect && !configured && !exists {
+        initial::collect(&root, &mut plan)?
+    } else {
+        initial::Collection::default()
+    };
+    let mut managed = vec![RECEIPT.to_owned(), fs::CONFIG.to_owned()];
     managed.extend(receipt.assets().into_keys());
     if let Some((a, r)) = agent.zip(next) {
         managed.extend(a.assets(r).into_iter().map(|a| a.path));
@@ -403,20 +422,26 @@ pub(crate) fn run(
         })
     {
         return Err(Error::config(
-            "Keep client settings and .openctx outside all knowledge roots.",
+            "Keep client settings, config and the receipt outside all knowledge roots.",
         ));
     }
 
-    let (eligible, lookup, mut state) = if exists {
+    let (eligible, lookup, drafts, mut state) = if exists {
         match smoke(&root, &config, now) {
-            Ok((n, id)) => (n, id, if n == 0 { "configured" } else { "verified" }),
+            Ok((n, id, drafts)) => (
+                n,
+                id,
+                drafts,
+                if n == 0 { "configured" } else { "verified" },
+            ),
             Err(e) if next.is_some() => return Err(e),
-            Err(_) => (0, None, "degraded"),
+            Err(_) => (0, None, 0, "degraded"),
         }
     } else {
         (
             0,
             None,
+            seeded.count,
             if next.is_some() {
                 "configured"
             } else {
@@ -454,6 +479,8 @@ pub(crate) fn run(
         "Run openctx add codex or openctx add claude."
     } else if state == "degraded" {
         "Review local configuration and run openctx check."
+    } else if eligible == 0 && drafts > 0 {
+        initial::REVIEW
     } else if eligible == 0 {
         FIRST_TASK
     } else {
@@ -467,7 +494,7 @@ pub(crate) fn run(
         .collect();
     Ok(
         json!({"schema":"setup.v1","action":action,"agent":agent,"workspace":root,"bundles":if configured||next.is_some(){config.bundles}else{vec![]},
-        "state":state,"planned":dry,"changed":changed,"changes":changes,"clients":clients,"capabilities":capabilities,"eligible_rules":eligible,"verified_id":lookup,
+        "drafts":drafts,"collection":seeded.report,"state":state,"planned":dry,"changed":changed,"changes":changes,"clients":clients,"capabilities":capabilities,"eligible_rules":eligible,"verified_id":lookup,
         "preserved":preserved,"next_action":next_action}),
     )
 }

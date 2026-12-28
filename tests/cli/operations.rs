@@ -11,7 +11,7 @@ fn init_skill_dry_run_and_replacement() {
     assert_eq!(ok(cwd, &["init"])["changed"], true);
     rule(cwd, "test", "", "Content");
     assert_eq!(ok(cwd, &["init"])["changed"], false);
-    assert!(cwd.join("knowledge/test.md").is_file());
+    assert!(cwd.join(".openctx/knowledge/test.md").is_file());
     response(cwd, &["init", "--root", "different"], 7);
     assert!(!cwd.join("different").exists());
     let workflow = include_str!("../../skills/openctx-workflow/SKILL.md");

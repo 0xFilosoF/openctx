@@ -9,6 +9,37 @@ fn field(v: &Value) -> String {
     v.as_str().map_or_else(|| v.to_string(), str::to_owned)
 }
 
+fn collection(out: &mut String, v: &Value) {
+    let report = &v["collection"];
+    if let Some(state) = report["state"].as_str() {
+        writeln!(out, "Local Git · {state}").unwrap();
+        if state == "collected" {
+            writeln!(
+                out,
+                "{} commits · {} candidates · shallow {} · truncated {}",
+                report["commits"], report["candidates"], report["shallow"], report["truncated"]
+            )
+            .unwrap();
+            for entry in report["selected"].as_array().into_iter().flatten() {
+                writeln!(
+                    out,
+                    "  {}  {}",
+                    field(&entry["id"]),
+                    field(&entry["source"])
+                )
+                .unwrap();
+            }
+        }
+    }
+    if let Some(n) = v["drafts"].as_u64().filter(|n| *n > 0) {
+        writeln!(
+            out,
+            "{n} drafts · preview with openctx pack --allow-drafts --require ID"
+        )
+        .unwrap();
+    }
+}
+
 /// Choose a display layout by schema and sanitize terminal control characters.
 pub(super) fn report(v: &Value) -> String {
     let mut out = String::new();
@@ -36,6 +67,8 @@ pub(super) fn report(v: &Value) -> String {
                 "Degraded"
             } else if v["state"] == "missing" {
                 "Missing"
+            } else if v["eligible_rules"] == 0 && v["drafts"].as_u64().unwrap_or(0) > 0 {
+                "Connected · drafts awaiting review"
             } else if v["eligible_rules"] == 0 {
                 "Connected · no project rules yet"
             } else {
@@ -61,6 +94,7 @@ pub(super) fn report(v: &Value) -> String {
             for path in v["preserved"].as_array().into_iter().flatten() {
                 writeln!(out, "Preserved {}", field(path)).unwrap();
             }
+            collection(&mut out, v);
             writeln!(out, "{}", data("next_action")).unwrap();
         }
         Some("init.v1" | "skill.v1") => {
@@ -72,6 +106,7 @@ pub(super) fn report(v: &Value) -> String {
                 "unchanged"
             };
             writeln!(out, "{} · {status}", data("action")).unwrap();
+            collection(&mut out, v);
             for f in v["files"].as_array().into_iter().flatten() {
                 writeln!(
                     out,

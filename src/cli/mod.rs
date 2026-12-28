@@ -170,10 +170,13 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
             let file = if cli.bundle.is_some() {
                 None
             } else {
-                Some(
-                    cli.config
-                        .map_or_else(|| p.root.join("openctx.toml"), |path| cwd.join(path)),
-                )
+                Some(match cli.config {
+                    Some(path) => cwd.join(path),
+                    None => p.root.join(
+                        fs::config_name(&p.root)?
+                            .ok_or_else(|| Error::config("Workspace configuration changed."))?,
+                    ),
+                })
             };
             let at = cli
                 .as_of
@@ -195,6 +198,7 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
         Action::Add {
             agent,
             root,
+            empty,
             no_mcp,
             no_hooks,
             dry_run,
@@ -203,6 +207,7 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
             Operation::Add {
                 agent,
                 root,
+                empty,
                 no_mcp,
                 no_hooks,
             },
@@ -216,7 +221,11 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
             return Ok(Output::new(json_line(&setup::hook::handle(agent, cwd))));
         }
         Action::Status => setup::run(&cwd, Operation::Status, false, now)?,
-        Action::Init { root, dry_run } => fs::init(&cwd, &root, dry_run)?,
+        Action::Init {
+            root,
+            empty,
+            dry_run,
+        } => setup::init(&cwd, root.as_deref(), empty, dry_run)?,
         Action::Skill { action } => match action {
             Skill::Print { skill } => {
                 if json {

@@ -156,7 +156,7 @@ pub(crate) fn policy_issues(index: &Index, now: time::OffsetDateTime) -> Result<
                 .and_then(|(i, _)| closure(index, i, &req).map_err(Error::required));
             if let Err(error) = result {
                 out.push(Diagnostic::new(
-                    "openctx.toml",
+                    index.config.origin.as_deref().unwrap_or("openctx.toml"),
                     1,
                     "POLICY_UNAVAILABLE",
                     "policy",

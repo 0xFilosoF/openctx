@@ -50,7 +50,7 @@ mkdir "$scratch/first-run"
 cd "$scratch/first-run"
 run_cli add codex --dry-run --format json > preview.json
 jq -e '.planned and (.changed | not)' preview.json > /dev/null
-test ! -e openctx.toml
+test ! -e .openctx
 run_cli add codex --format json > connected.json
 jq -e '.changed and .eligible_rules == 0 and .clients.codex.capabilities.mcp == "configured"' connected.json > /dev/null
 run_cli add codex --format json | jq -e '.changed | not' > /dev/null
@@ -62,8 +62,8 @@ run_cli remove pi --format json | jq -e '.preserved == []' > /dev/null
 test ! -e .openctx/clients.json
 test ! -e .agents/skills/openctx-workflow/SKILL.md
 test ! -e .agents/skills/openctx-author/SKILL.md
-test -f openctx.toml
-test -d knowledge
+test -f .openctx/config.toml
+test -d .openctx/knowledge
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
     printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 fi

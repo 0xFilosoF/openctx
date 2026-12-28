@@ -58,6 +58,9 @@ pub(super) enum Action {
         /// Select an existing relative knowledge directory on first setup.
         #[arg(long, value_name = "DIR")]
         root: Option<String>,
+        /// Skip Git evidence on first setup. Existing files are preserved.
+        #[arg(long)]
+        empty: bool,
         /// Install the CLI route without MCP.
         #[arg(long)]
         no_mcp: bool,
@@ -82,10 +85,15 @@ pub(super) enum Action {
     },
     /// Inspect project configuration, managed entries and local lookup health.
     Status,
-    /// Create a workspace config and an empty knowledge directory.
+    /// Adopt an existing OKF bundle or prepare review drafts from local Git.
     Init {
-        #[arg(long, default_value = "knowledge", value_name = "DIR")]
-        root: String,
+        /// Select or create a relative OKF directory. Explicit roots skip collection.
+        #[arg(long, value_name = "DIR")]
+        root: Option<String>,
+        /// Skip Git evidence. Never clear an existing directory.
+        #[arg(long)]
+        empty: bool,
+        /// Preview the selected root, evidence and file changes without writing.
         #[arg(long)]
         dry_run: bool,
     },

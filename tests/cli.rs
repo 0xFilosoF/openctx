@@ -58,13 +58,23 @@ fn write(root: &Path, path: &str, data: &str) {
 }
 fn project() -> TempDir {
     let dir = tempdir().unwrap();
-    ok(dir.path(), &["init"]);
+    // Keep the 0.2 layout under continuous compatibility coverage.
+    write(
+        dir.path(),
+        "openctx.toml",
+        "schema=1\n[[bundles]]\nalias='local'\nroot='knowledge'\n",
+    );
+    fs::create_dir(dir.path().join("knowledge")).unwrap();
     dir
 }
 fn rule(cwd: &Path, id: &str, fields: &str, text: &str) {
     write(
         cwd,
-        &format!("knowledge/{id}.md"),
+        &if cwd.join(".openctx/knowledge").is_dir() {
+            format!(".openctx/knowledge/{id}.md")
+        } else {
+            format!("knowledge/{id}.md")
+        },
         &format!("---\ntype: Rule\n{fields}---\n{text}\n"),
     );
 }
