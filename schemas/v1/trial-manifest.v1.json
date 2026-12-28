@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "clients": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "enum": [
+              "codex",
+              "claude",
+              "opencode",
+              "pi"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "name"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "controls": {
+      "additionalProperties": false,
+      "properties": {
+        "acceptance": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "permissions": {
+          "type": "string"
+        },
+        "safety": {
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model",
+        "safety",
+        "permissions",
+        "acceptance",
+        "timeout_seconds"
+      ],
+      "type": "object"
+    },
+    "repo": {
+      "type": "string"
+    },
+    "schema": {
+      "const": "trial-manifest.v1"
+    },
+    "tasks": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "code_ref": {
+            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "config": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "knowledge": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "native": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "code",
+              "native",
+              "knowledge",
+              "config"
+            ],
+            "type": "object"
+          },
+          "forbidden": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mandatory": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "relevant": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "task": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task",
+          "kind",
+          "paths",
+          "code_ref",
+          "as_of",
+          "mandatory",
+          "relevant",
+          "forbidden",
+          "files"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "repo",
+    "controls",
+    "clients",
+    "tasks"
+  ],
+  "title": "openctx trial-manifest.v1",
+  "type": "object"
+}

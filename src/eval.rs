@@ -82,6 +82,7 @@ struct Metrics {
     hit: Ratio,
     mrr: Ratio,
     coverage: Ratio,
+    full_coverage: Ratio,
     forbidden: Ratio,
     negative: Ratio,
     budget: Ratio,
@@ -91,6 +92,7 @@ struct Metrics {
 impl Metrics {
     fn json(&self) -> Value {
         json!({"hit_at_3":self.hit.json(),"mrr_at_10":self.mrr.json(),"mandatory_coverage":self.coverage.json(),
+        "mandatory_full_coverage":self.full_coverage.json(),"mandatory_application":Ratio::default().json(),
         "forbidden_exposure":self.forbidden.json(),"negative_precision":self.negative.json(),"budget_integrity":self.budget.json(),
         "repeatability":self.repeat.json(),"outcomes":self.outcomes.json()})
     }
@@ -137,6 +139,11 @@ impl Metrics {
         }
         if !case.must_include.is_empty() {
             self.coverage.record(run.missing.is_empty());
+            self.full_coverage.record(
+                case.must_include
+                    .iter()
+                    .all(|id| run.delivered_full.contains(id)),
+            );
         }
         self.forbidden.record(!run.exposed.is_empty());
         if case.outcome == "empty" {
@@ -158,6 +165,7 @@ struct Trial {
     position: Option<usize>,
     outcome: String,
     delivered: Vec<String>,
+    delivered_full: Vec<String>,
     missing: Vec<String>,
     exposed: Vec<String>,
     size: Option<usize>,
@@ -172,7 +180,7 @@ impl Trial {
         let mut position = None;
         let compute = || {
             req.verify(&index.snapshot)?;
-            retrieval::rank(index, req, strategy, false)
+            retrieval::rank(index, req, strategy, retrieval::Purpose::Packet)
         };
         let result = compute().and_then(|ranking| {
             ranked = ranking
@@ -188,7 +196,7 @@ impl Trial {
                 .map(|n| n + 1);
             packet::pack(index, req, &ranking)
         });
-        let (outcome, delivered, size, repeatable, fits) = match result {
+        let (outcome, delivered, delivered_full, size, repeatable, fits) = match result {
             Ok(pkt) => {
                 let again = compute().and_then(|r| packet::pack(index, req, &r));
                 let repeatable = again.is_ok_and(|second| second.bytes == pkt.bytes);
@@ -196,9 +204,16 @@ impl Trial {
                 let fits = actual == pkt.size
                     && actual <= req.budget.limit
                     && pkt.bytes.len() <= MAX_BYTES;
-                (pkt.outcome, pkt.ids, Some(actual), repeatable, fits)
+                (
+                    pkt.outcome,
+                    pkt.ids,
+                    pkt.full_ids,
+                    Some(actual),
+                    repeatable,
+                    fits,
+                )
             }
-            Err(e) => (e.code, vec![], None, false, false),
+            Err(e) => (e.code, vec![], vec![], None, false, false),
         };
         let missing = case
             .must_include
@@ -216,6 +231,7 @@ impl Trial {
             position,
             outcome: outcome.to_owned(),
             delivered,
+            delivered_full,
             missing,
             exposed,
             size,
@@ -246,7 +262,7 @@ impl Trial {
         if self.size.is_some() && !self.fits {
             failures.push("budget")
         }
-        json!({"outcome":self.outcome,"ranked":self.ranked,"first_relevant":self.position,"delivered":self.delivered,
+        json!({"outcome":self.outcome,"ranked":self.ranked,"first_relevant":self.position,"delivered":self.delivered,"delivered_full":self.delivered_full,"applied":null,
             "missing":self.missing,"exposed":self.exposed,"size":self.size,"failures":failures})
     }
 }

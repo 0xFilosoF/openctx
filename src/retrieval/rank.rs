@@ -2,7 +2,7 @@
 
 use {
     super::*,
-    crate::index::{STOP_WORDS, Term, Terms, fold, words},
+    crate::index::{Terms, query},
 };
 
 /// Compare the full selection policy with the lexical baseline on the same index.
@@ -87,8 +87,13 @@ impl Hit {
     }
 
     /// Determine whether a document can seed expansion. Trust and role alone cannot seed it.
+    fn seed(&self) -> bool {
+        self.required || self.direct()
+    }
+
+    /// A mandatory ID alone does not count as an independent discovery match.
     fn direct(&self) -> bool {
-        self.required || self.lexical > 0. || self.exact || !self.patterns.is_empty()
+        self.lexical > 0. || self.exact || !self.patterns.is_empty()
     }
 }
 
@@ -97,54 +102,45 @@ pub(crate) struct Ranked {
     pub hits: Vec<Hit>,
     pub gaps: BTreeMap<&'static str, usize>,
     pub terms: Terms,
+    pub groups: Groups,
 }
 
-/// Resolve required IDs and compute BM25 statistics over eligible documents.
-/// Full ranking adds exact matches and contextual signals. When requested, it
-/// expands one graph hop. Audit mode keeps in-scope states visible and skips expansion.
+/// Search returns direct candidates only, even when the workspace enables link expansion.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Purpose {
+    Search { audit: bool },
+    Packet,
+}
+
+/// Resolve obligations, generate candidates and expand the optional graph in that order.
 pub(crate) fn rank(
     index: &Index,
     req: &Resolved,
     strategy: Strategy,
-    audit: bool,
+    purpose: Purpose,
 ) -> Result<Ranked> {
     req.check_scope()?;
     let full = strategy == Strategy::Full;
-    let query = words(&req.task);
-    let normalized = query.join(" ");
-    let mut terms = Terms::new();
-    for word in query {
-        let key = fold(word.clone());
-        // Folding turns "its" into "it", so both forms are checked.
-        if ![&word, &key]
-            .iter()
-            .any(|w| STOP_WORDS.contains(&w.as_str()))
-        {
-            terms.entry(key).or_insert(Term { word, idf: 0. });
-        }
-    }
+    let excluded = exclusions(
+        index,
+        req,
+        matches!(purpose, Purpose::Search { audit: true }),
+    );
+    let groups = required_groups(index, req, &excluded)?;
+    let (normalized, mut terms) = query(&req.task);
     let mut gaps = BTreeMap::new();
     let mut docs = Vec::with_capacity(index.docs.len());
-    let mut count = 0usize;
-    let mut length = 0usize;
-    let mut excluded = Vec::new();
     for (i, d) in index.docs.iter().enumerate() {
-        let reason = if audit && req.includes(&d.alias) {
-            None
-        } else {
-            exclusion(d, req)
-        };
-        excluded.push(reason);
         let mut hit = Hit {
             doc: i,
             ..Hit::default()
         };
-        if reason.is_none() {
-            count += 1;
-            length += index.lengths[i];
+        if let Some(group) = groups.get(&i) {
+            hit.required = true;
+            hit.redirects.clone_from(&group.redirects);
         }
         if full && req.includes(&d.alias) {
-            if reason != Some("deprecated") && !req.paths.is_empty() {
+            if excluded[i] != Some("deprecated") && !req.paths.is_empty() {
                 hit.patterns = d.matched(&req.paths);
             }
             hit.role = req.role.as_ref().is_some_and(|r| d.roles.contains(r));
@@ -154,77 +150,15 @@ pub(crate) fn rank(
                 Trust::Unverified => 0.,
             };
         }
-        docs.push(hit)
-    }
-    for id in &req.required {
-        let &i = index
-            .ids
-            .get(id)
-            .ok_or_else(|| Error::required(format!("Required ID {id} is missing.")))?;
-        let (target, chain) = redirect(index, i)
-            .map_err(|why| Error::required(format!("Cannot resolve {id} ({why}).")))?;
-        if let Some(reason) = excluded[target] {
-            return Err(Error::required(format!(
-                "Required concept is excluded ({reason})."
-            )));
-        }
-        let hit = &mut docs[target];
-        hit.required = true;
-        for old in chain {
-            if !hit.redirects.contains(&old) {
-                hit.redirects.push(old);
-            }
-        }
+        docs.push(hit);
     }
     if full {
-        let named: BTreeSet<_> = index
-            .exact
-            .get(&normalized)
-            .into_iter()
-            .flatten()
-            .chain(index.ids.get(req.task.trim()))
-            .copied()
-            .collect();
-        for i in named {
-            let (target, chain) = match excluded[i] {
-                Some("out_of_scope") => continue,
-                Some("deprecated") => match redirect(index, i) {
-                    Ok(current) => current,
-                    Err(reason) => {
-                        *gaps.entry(reason).or_default() += 1;
-                        continue;
-                    }
-                },
-                _ => (i, Vec::new()),
-            };
-            docs[target].exact = true;
-            if docs[target].redirects.is_empty() {
-                docs[target].redirects = chain;
-            }
-        }
+        exact_matches(index, req, &normalized, &excluded, &mut docs, &mut gaps);
     }
-    let avg = (length as f64 / count.max(1) as f64).max(1.);
-    for (key, term) in &mut terms {
-        let Some(postings) = index.postings.get(key) else {
-            continue;
-        };
-        let df = postings
-            .iter()
-            .filter(|(i, _)| excluded[*i].is_none())
-            .count();
-        term.idf = libm::log(1. + ((count - df) as f64 + 0.5) / (df as f64 + 0.5));
-        for &(i, tf) in postings {
-            if matches!(excluded[i], Some("out_of_scope" | "deprecated")) {
-                continue;
-            }
-            if excluded[i].is_none() {
-                let dl = index.lengths[i] as f64;
-                let tf = f64::from(tf);
-                docs[i].lexical += term.idf * tf * 2.2 / (tf + 1.2 * (1. - 0.75 + 0.75 * dl / avg));
-            }
-            docs[i].terms.push(term.word.clone());
-        }
-    }
+    index.bm25(&mut terms, &excluded, |i, word, score| {
+        docs[i].lexical += score;
+        docs[i].terms.push(word.to_owned());
+    });
     let mut seeds = Vec::new();
     for (i, h) in docs.iter().enumerate() {
         if !h.lexical.is_finite() {
@@ -232,45 +166,87 @@ pub(crate) fn rank(
         }
         match excluded[i] {
             Some("out_of_scope" | "deprecated") => {}
-            Some(reason) if h.direct() || !h.terms.is_empty() => {
+            Some(reason) if h.seed() || !h.terms.is_empty() => {
                 *gaps.entry(reason).or_default() += 1
             }
-            None if h.direct() => seeds.push(i),
+            None if h.seed() => seeds.push(i),
             _ => {}
         }
     }
-    if req.expand && full && !audit {
-        seeds.sort_unstable_by_key(|&i| (std::cmp::Reverse(docs[i].priority()), i));
-        let mut optional = 0;
-        for i in seeds {
-            if !docs[i].required {
-                optional += 1;
-                if optional > 32 {
-                    continue;
-                }
-            }
-            for target in index.docs[i].edges.iter().take(128) {
-                let Ok((j, chain)) = redirect(index, index.ids[target]) else {
-                    continue;
-                };
-                if i == j || excluded[j].is_some() {
-                    continue;
-                }
-                let h = &mut docs[j];
-                if h.direct() || h.role {
-                    h.parents.insert(index.docs[i].id.clone());
-                    if h.redirects.is_empty() {
-                        h.redirects = chain
-                    }
-                }
-            }
-        }
+    if req.expand && full && purpose == Purpose::Packet {
+        expand(index, &excluded, &mut docs, seeds);
     }
-    docs.retain(|h| excluded[h.doc].is_none() && (h.direct() || !h.parents.is_empty()));
+    docs.retain(|h| excluded[h.doc].is_none() && (h.seed() || !h.parents.is_empty()));
     docs.sort_unstable_by_key(|h| (std::cmp::Reverse(h.priority()), h.doc));
     Ok(Ranked {
         hits: docs,
         gaps,
         terms,
+        groups,
     })
+}
+
+/// Follow exact aliases without broadening the caller's scope.
+fn exact_matches(
+    index: &Index,
+    req: &Resolved,
+    normalized: &str,
+    excluded: &[Option<&str>],
+    docs: &mut [Hit],
+    gaps: &mut BTreeMap<&'static str, usize>,
+) {
+    let named: BTreeSet<_> = index
+        .exact
+        .get(normalized)
+        .into_iter()
+        .flatten()
+        .chain(index.ids.get(req.task.trim()))
+        .copied()
+        .collect();
+    for i in named {
+        let (target, chain) = match excluded[i] {
+            Some("out_of_scope") => continue,
+            Some("deprecated") => match redirect(index, i) {
+                Ok(current) => current,
+                Err(reason) => {
+                    *gaps.entry(reason).or_default() += 1;
+                    continue;
+                }
+            },
+            _ => (i, Vec::new()),
+        };
+        docs[target].exact = true;
+        if docs[target].redirects.is_empty() {
+            docs[target].redirects = chain;
+        }
+    }
+}
+
+/// Expand one bounded hop from mandatory roots and the top 32 optional matches.
+fn expand(index: &Index, excluded: &[Option<&str>], docs: &mut [Hit], mut seeds: Vec<usize>) {
+    seeds.sort_unstable_by_key(|&i| (std::cmp::Reverse(docs[i].priority()), i));
+    let mut optional = 0;
+    for i in seeds {
+        if !docs[i].required {
+            optional += 1;
+            if optional > 32 {
+                continue;
+            }
+        }
+        for target in index.docs[i].edges.iter().take(128) {
+            let Ok((j, chain)) = redirect(index, index.ids[target]) else {
+                continue;
+            };
+            if i == j || excluded[j].is_some() {
+                continue;
+            }
+            let h = &mut docs[j];
+            if h.seed() || h.role {
+                h.parents.insert(index.docs[i].id.clone());
+                if h.redirects.is_empty() {
+                    h.redirects = chain
+                }
+            }
+        }
+    }
 }

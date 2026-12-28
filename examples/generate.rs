@@ -1,4 +1,7 @@
 //! Generate contributor assets in an explicit output directory.
+#[path = "generate/trials.rs"]
+mod trials;
+
 use {
     clap::Command,
     serde_json::{Value, json},
@@ -261,6 +264,7 @@ fn assets() -> Vec<(&'static str, Value)> {
             ),
         ),
     ];
+    schemas.extend(trials::assets());
     for name in ["skill", "init"] {
         schemas.push((name,schema(name,"action planned changed files",json!({"action":choices("init install check"),"planned":bool_schema(),"changed":bool_schema(),
             "files":array(object("path",json!({"path":string(),"before":nullable(pattern(HASH)),"after":pattern(HASH)}),false))}),false)));

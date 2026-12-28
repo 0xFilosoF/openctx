@@ -39,7 +39,7 @@ pub(crate) fn words(text: &str) -> Vec<String> {
 
 /// English function words that carry no topic. This is the default Lucene set.
 /// Queries drop them. Fields keep them so document lengths stay comparable.
-pub(crate) const STOP_WORDS: [&str; 33] = [
+const STOP_WORDS: [&str; 33] = [
     "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "if", "in", "into", "is", "it",
     "no", "not", "of", "on", "or", "such", "that", "the", "their", "then", "there", "these",
     "they", "this", "to", "was", "will", "with",
@@ -192,6 +192,68 @@ pub(crate) struct Term {
 
 /// Query terms by folded key in deterministic iteration order.
 pub(crate) type Terms = BTreeMap<String, Term>;
+
+/// Normalize the same query for whole-field lookup and BM25, preserving original spellings.
+pub(crate) fn query(text: &str) -> (String, Terms) {
+    let query = words(text);
+    let normalized = query.join(" ");
+    let mut terms = Terms::new();
+    for word in query {
+        let key = fold(word.clone());
+        // Folding turns "its" into "it", so both forms are checked.
+        if ![&word, &key]
+            .iter()
+            .any(|w| STOP_WORDS.contains(&w.as_str()))
+        {
+            terms.entry(key).or_insert(Term { word, idf: 0. });
+        }
+    }
+    (normalized, terms)
+}
+
+impl Index {
+    /// Compute inverse document frequencies over the eligible corpus. Report zero-weight
+    /// matches on filtered documents so callers can preserve the omission counts.
+    pub fn bm25(
+        &self,
+        terms: &mut Terms,
+        excluded: &[Option<&str>],
+        mut visit: impl FnMut(usize, &str, f64),
+    ) {
+        let mut count = 0;
+        let mut length = 0;
+        for (i, reason) in excluded.iter().enumerate() {
+            if reason.is_none() {
+                count += 1usize;
+                length += self.lengths[i];
+            }
+        }
+        let avg = (length as f64 / count.max(1) as f64).max(1.);
+        for (key, term) in terms {
+            let Some(postings) = self.postings.get(key) else {
+                continue;
+            };
+            let df = postings
+                .iter()
+                .filter(|(i, _)| excluded[*i].is_none())
+                .count();
+            term.idf = libm::log(1. + ((count - df) as f64 + 0.5) / (df as f64 + 0.5));
+            for &(i, tf) in postings {
+                if matches!(excluded[i], Some("out_of_scope" | "deprecated")) {
+                    continue;
+                }
+                let score = if excluded[i].is_none() {
+                    let dl = self.lengths[i] as f64;
+                    let tf = f64::from(tf);
+                    term.idf * tf * 2.2 / (tf + 1.2 * (1. - 0.75 + 0.75 * dl / avg))
+                } else {
+                    0.
+                };
+                visit(i, &term.word, score);
+            }
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
