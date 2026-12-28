@@ -25,7 +25,7 @@ pub(crate) struct Concept {
     pub title: String,
     pub metadata: Value,
     pub status: String,
-    pub trust: Trust,
+    verification: Verification,
     /// `None` means no deadline. `Some(None)` records a malformed `stale_after` value.
     pub deadline: Option<Option<OffsetDateTime>>,
     pub attestation: &'static str,
@@ -41,7 +41,28 @@ pub(crate) struct Concept {
     pub replacement: Option<String>,
     pub warnings: Vec<Diagnostic>,
 }
+/// Only the earliest valid confirmation at each level can change a future query.
+#[derive(Default)]
+struct Verification {
+    machine: Option<OffsetDateTime>,
+    human: Option<OffsetDateTime>,
+}
+
 impl Concept {
+    pub fn trust(&self, at: OffsetDateTime) -> Trust {
+        if self.verification.human.is_some_and(|t| t <= at) {
+            Trust::HumanReviewed
+        } else if self.verification.machine.is_some_and(|t| t <= at) {
+            Trust::MachineConfirmed
+        } else {
+            Trust::Unverified
+        }
+    }
+
+    pub fn empty_rule(&self) -> bool {
+        self.kind.eq_ignore_ascii_case("rule") && self.body.text.trim().is_empty()
+    }
+
     /// Classify the deadline at the request instant. Equality counts as stale.
     pub fn freshness(&self, now: OffsetDateTime) -> &'static str {
         match self.deadline {
@@ -65,7 +86,7 @@ impl Concept {
     pub fn projection(&self, now: OffsetDateTime) -> Value {
         let mut data = self.metadata.clone();
         data["status"] = json!(self.status);
-        data["trust"] = json!(self.trust);
+        data["trust"] = json!(self.trust(now));
         data["freshness"] = json!(self.freshness(now));
         data["attestation"] = json!(self.attestation);
         redact(&mut data);
@@ -164,7 +185,7 @@ impl Reader<'_> {
 
     /// Choose the strongest valid verification since generation.
     /// A malformed generation time suppresses upgrades because event order is unknown.
-    fn trust(&mut self, data: &Value) -> Trust {
+    fn verification(&mut self, data: &Value) -> Verification {
         let generated = &data["generated"];
         let mut suppress = false;
         let mut since = None;
@@ -183,7 +204,7 @@ impl Reader<'_> {
                 }
             }
         }
-        let mut trust = Trust::Unverified;
+        let mut verification = Verification::default();
         if let Some(events) = data["verified"].as_array() {
             for event in events {
                 let (Some(by), Some(at)) = (
@@ -200,15 +221,16 @@ impl Reader<'_> {
                     let human = by
                         .strip_prefix("human:")
                         .is_some_and(|s| !s.trim().is_empty());
-                    trust = trust.max(if human {
-                        Trust::HumanReviewed
+                    let earliest = if human {
+                        &mut verification.human
                     } else {
-                        Trust::MachineConfirmed
-                    });
+                        &mut verification.machine
+                    };
+                    *earliest = Some(earliest.map_or(at, |t| t.min(at)));
                 }
             }
         }
-        trust
+        verification
     }
 
     /// Read a bounded list of strings. Distinguish an absent extension from an invalid one.
@@ -287,7 +309,7 @@ impl Reader<'_> {
                 "Unknown status is excluded from current evidence.",
             )
         }
-        let trust = self.trust(&data);
+        let verification = self.verification(&data);
         let deadline =
             present(&data["stale_after"]).then(|| string(&data["stale_after"]).and_then(timestamp));
         if deadline == Some(None) {
@@ -419,7 +441,7 @@ impl Reader<'_> {
             title,
             metadata: data,
             status,
-            trust,
+            verification,
             deadline,
             attestation,
             sources,

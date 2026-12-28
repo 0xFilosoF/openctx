@@ -49,7 +49,7 @@ fn minimal_core_yaml_bom_crlf_and_unknown_values() {
         "knowledge/v.md",
         "\u{feff}---\r\ntype: Custom\r\ntags: yes, no\r\nsources: {resource: 'all purchase orders', id: purchase}\r\nparameters: {name: x, type: date}\r\nx-new: {nested: yes, c: null}\r\n---\r\nHéllo\r\nline two\r\n",
     );
-    write(cwd, "knowledge/bare.md", "---\ntype: Rule\n---\n");
+    write(cwd, "knowledge/bare.md", "---\ntype: Term\n---\n");
     write(cwd, "knowledge/spec.MD", "---\n!! invalid");
     write(cwd, "knowledge/.hidden/bad.md", "---\ninvalid");
     let v = ok(cwd, &["get", "local:v"]);

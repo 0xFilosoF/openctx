@@ -108,7 +108,7 @@ impl Fitter<'_> {
         let start = body.line + breaks(&body.text[..range.start]);
         let lines = (!text.is_empty()).then(|| [start, start + breaks(text)]);
         let mut item = json!({"id":d.id,"type":d.kind,"title":d.title,"file":d.file,"sha256":d.hash,"lines":lines,
-            "status":d.status,"trust":d.trust,"freshness":d.freshness(self.req.as_of),"attestation":d.attestation,"sources":d.sources,
+            "status":d.status,"trust":d.trust(self.req.as_of),"freshness":d.freshness(self.req.as_of),"attestation":d.attestation,"sources":d.sources,
             "required":pick.required,"excerpt":pick.excerpt.is_some(),"text":text,"score_micros":h.score(),"reasons":h.reasons(pick.required)});
         if let Some(support) = &h.support {
             item["semantic"] = json!(support);
@@ -213,7 +213,7 @@ impl Fitter<'_> {
                         full_ids: state
                             .picks
                             .iter()
-                            .filter(|p| p.excerpt.is_none())
+                            .filter(|p| p.excerpt.is_none() && !self.index.docs[p.doc].empty_rule())
                             .map(|p| self.index.docs[p.doc].id.clone())
                             .collect(),
                     });
