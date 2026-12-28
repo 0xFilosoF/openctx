@@ -15,6 +15,7 @@
 
 - Clarify flag scope in help. Explicit byte or token limits replace an inherited budget in the other unit. Reject simultaneous byte and token flags and `index build --as-of`.
 - Setup distinguishes a successful local lookup from client use and flags a missing or different executable on PATH.
+- Empty MCP lookups explain draft filtering when relevant. The reader and author Skills connect reviewed rules to independent behavior checks.
 - Measure a persistent MCP session alongside fresh CLI processes and a reused Rust index. Test linked native documentation separately from inline guidance.
 - Check path policy IDs and dependencies before delivery. A missing, filtered or empty required rule degrades local readiness and fails strict checks.
 - Resolve verification at request time, including in reusable indexes. Later reviews cannot raise earlier trust.
