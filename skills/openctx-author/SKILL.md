@@ -11,14 +11,18 @@ Never copy them into OKF automatically. For a first rule, cite the test name and
 lines for one required behavior and identify the narrowest affected path.
 Ask the team about missing evidence. Never invent examples in a real bundle.
 
-1. Find bundle roots in .openctx/config.toml or the legacy openctx.toml.
+1. Find bundle roots in `.openctx/config.toml` or the legacy `openctx.toml`.
+   New projects use `.openctx/knowledge/`. Follow the configured root when
+   adopting existing Markdown. Keep generated references in `review/`.
    Inspect Evidence drafts against the cited revision before proposing rules.
    If the configuration is missing, preview openctx add with the intended
    agent and --dry-run and ask before running it. With local audit
    permission, use `openctx search TERM --all-statuses`. Use Review as
    the term for collected references. If a rule exists, revise it on a
    review branch.
-2. Write one rule per Markdown file. Avoid the reserved names index.md and log.md.
+2. Write one rule per Markdown file, for example
+   `.openctx/knowledge/rules/refunds.md` in a new project. Avoid the reserved
+   names index.md and log.md.
 
    ```markdown
    ---

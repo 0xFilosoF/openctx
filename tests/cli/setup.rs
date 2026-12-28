@@ -957,3 +957,135 @@ fn scoped_init_cites_the_focused_change_and_skips_cross_module_rewrites() {
     let explicit = ok(cwd, &["init", "--path", "tests/test_xml.py"]);
     assert_eq!(explicit["collection"]["added"], 1);
 }
+
+// Generated with v0.2.0 add claude --no-mcp --no-hooks. Keep the two
+// text files immutable so a shallow checkout can exercise a real upgrade.
+fn install_020(root: &Path) {
+    write(
+        root,
+        ".openctx/clients.json",
+        include_str!("../fixtures/setup-0.2.0/clients.json"),
+    );
+    write(
+        root,
+        ".claude/skills/openctx-author/SKILL.md",
+        include_str!("../fixtures/setup-0.2.0/author.txt"),
+    );
+    write(
+        root,
+        ".claude/skills/openctx-workflow/SKILL.md",
+        include_str!("../fixtures/setup-0.2.0/workflow.txt"),
+    );
+}
+
+#[test]
+fn upgrade_owned_skills_previews_updates_and_keeps_the_legacy_bundle() {
+    let dir = project();
+    let cwd = dir.path();
+    install_020(cwd);
+    let config = contents(cwd, "openctx.toml");
+    rule(cwd, "retry", "", "Never change my knowledge.");
+    let receipt = ".openctx/clients.json";
+    let author = ".claude/skills/openctx-author/SKILL.md";
+    let reader = ".claude/skills/openctx-workflow/SKILL.md";
+    let before = [author, reader, receipt].map(|p| contents(cwd, p));
+    let args = ["add", "claude", "--no-mcp", "--no-hooks"];
+    assert_eq!(
+        ok(cwd, &["status"])["clients"]["claude"]["state"],
+        "degraded"
+    );
+    let mut preview = args.to_vec();
+    preview.push("--dry-run");
+    let plan = ok(cwd, &preview);
+    assert_eq!(plan["changed"], false);
+    assert_eq!(plan["changes"].as_object().unwrap().len(), 3);
+    assert_eq!([author, reader, receipt].map(|p| contents(cwd, p)), before);
+    let result = ok(cwd, &args);
+    assert_eq!(result["changes"], plan["changes"]);
+    assert_eq!(
+        result["clients"]["claude"]["capabilities"]["reader"],
+        "verified"
+    );
+    let owned: Value = serde_json::from_slice(&fs::read(cwd.join(receipt)).unwrap()).unwrap();
+    for path in [author, reader] {
+        assert_eq!(
+            owned["owned"][path]["created"],
+            result["changes"][path]["after"]
+        );
+    }
+    ok(cwd, &["skill", "check", "--target", "claude"]);
+    assert_eq!(ok(cwd, &args)["changed"], false);
+    assert_eq!(ok(cwd, &["remove", "claude"])["preserved"], json!([]));
+    assert!(!cwd.join(author).exists() && !cwd.join(reader).exists());
+    assert_eq!(contents(cwd, "openctx.toml"), config);
+    assert!(!cwd.join(".openctx/config.toml").exists());
+    assert!(contents(cwd, "knowledge/retry.md").contains("Never change my knowledge."));
+}
+
+#[test]
+fn upgrade_preserves_edits_and_rejects_unowned_or_forged_skill_receipts() {
+    use sha2::{Digest, Sha256};
+    let receipt = ".openctx/clients.json";
+    let author = ".claude/skills/openctx-author/SKILL.md";
+    let reader = ".claude/skills/openctx-workflow/SKILL.md";
+    for case in ["edited", "forged", "unowned", "orphan", "wrong_guide"] {
+        let dir = project();
+        let cwd = dir.path();
+        install_020(cwd);
+        let mut data: Value =
+            serde_json::from_slice(&fs::read(cwd.join(receipt)).unwrap()).unwrap();
+        match case {
+            "edited" => write(cwd, reader, "my changes"),
+            "forged" => {
+                write(cwd, reader, "my changes");
+                data["owned"][reader]["created"] = json!(hex::encode(Sha256::digest("my changes")));
+            }
+            "unowned" => {
+                data["owned"].as_object_mut().unwrap().remove(reader);
+            }
+            "orphan" => data["clients"] = json!({}),
+            _ => {
+                write(cwd, reader, &contents(cwd, author));
+                data["owned"][reader] = data["owned"][author].clone();
+            }
+        }
+        write(cwd, receipt, &data.to_string());
+        let before = [author, reader, receipt].map(|p| contents(cwd, p));
+        response(cwd, &["add", "claude", "--dry-run"], 7);
+        response(cwd, &["add", "claude"], 7);
+        assert_eq!(
+            [author, reader, receipt].map(|p| contents(cwd, p)),
+            before,
+            "{case}"
+        );
+        assert!(!cwd.join(".mcp.json").exists());
+        ok(cwd, &["remove", "claude"]);
+        assert_eq!(contents(cwd, reader), before[1], "{case}");
+    }
+}
+
+#[test]
+fn shared_skills_upgrade_once_and_remain_until_last_client_is_removed() {
+    let dir = project();
+    let cwd = dir.path();
+    // The .agents layout is shared by Codex, pi and OpenCode.
+    install_020(cwd);
+    fs::rename(cwd.join(".claude"), cwd.join(".agents")).unwrap();
+    let receipt = ".openctx/clients.json";
+    let data = contents(cwd, receipt)
+        .replace(".claude/", ".agents/")
+        .replace("\"claude\":", "\"codex\":");
+    write(cwd, receipt, &data);
+    let add = ["add", "pi", "--no-mcp"];
+    assert_eq!(ok(cwd, &add)["changed"], true);
+    ok(cwd, &["skill", "check", "--target", "agents"]);
+    assert_eq!(ok(cwd, &add)["changed"], false);
+    ok(cwd, &["remove", "pi"]);
+    ok(cwd, &["skill", "check", "--target", "agents"]);
+    ok(cwd, &["remove", "codex"]);
+    assert!(!cwd.join(".agents/skills/openctx-author/SKILL.md").exists());
+    assert!(
+        !cwd.join(".agents/skills/openctx-workflow/SKILL.md")
+            .exists()
+    );
+}

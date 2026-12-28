@@ -125,15 +125,34 @@ See [ADR 0019](adr/0019-scoped-collection.md) for limits and rollback.
 
 ### Upgrade from 0.2
 
-Existing `openctx.toml` workspaces continue to work. To adopt the new layout,
-move just the configuration to `.openctx/config.toml` in a reviewed change.
-Bundle paths still start at the project directory. If moving a bundle too,
-fix its root, references and CI paths, then refresh snapshot pins and caches.
-Automatic discovery fails if both configurations exist at the same level.
-For a one-off read use `--config FILE` to select one. Check `openctx version`
-in the agent environment and preview `add` again to update installed Skills.
-Previous binaries require the legacy location. Keep a copy outside the
-discovery path when testing rollback.
+An upgrade can keep `openctx.toml` and the existing bundle. Preserve
+`.openctx/clients.json` when upgrading an installation managed by `add`.
+From the project directory with 0.3.0 on PATH, run
+
+```sh
+openctx version
+openctx add claude --dry-run
+openctx add claude
+openctx skill check --target claude
+openctx status --format json
+```
+
+Repeat the original options such as `--no-hooks` or `--no-mcp` if you
+disabled those integrations. Review the preview before applying it.
+`add` can update the exact Skills installed by 0.2.0 when the matching
+ownership record is present. Edited, unrecognized or independently
+installed files can cause exit 7. Review and back up those files before
+considering [manual replacement](#installing-agent-skills).
+
+To adopt the default layout in a separate reviewed change, move only the
+configuration to `.openctx/config.toml` first. Paths in it stay relative
+to the project directory. To move the bundle too, move `knowledge/` to
+`.openctx/knowledge/` and set `root = ".openctx/knowledge"`. Update links,
+CI commands, snapshot pins and caches. Run `openctx check --strict`.
+Existing ADRs or other OKF sources can stay where they are. Automatic
+discovery fails if both configurations exist at the same level. Use
+`--config FILE` for a one-off read. Earlier binaries require the legacy
+location. Keep any backup outside the discovery path.
 
 ## Project setup
 

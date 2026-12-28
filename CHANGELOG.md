@@ -25,6 +25,7 @@
 
 ### Fixed
 
+- Repeating `add` upgrades unmodified Skills installed by 0.2.0 when `.openctx/clients.json` confirms ownership. Preview with `openctx add claude --dry-run`. Edited files remain protected.
 - Cite the narrowest joint change for each pair of files and ignore broad code rewrites when collecting evidence. A later formatter run could mask the commit that added a regression test.
 - Preserve repository-relative source links for scoped setup inside a monorepo. Reject config paths as bundle roots and let authorized authors inspect the original draft under strict delivery limits.
 - Respect server and project trust requirements in draft guidance. Refer expired drafts to the owner.

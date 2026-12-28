@@ -238,6 +238,18 @@ fn strip(text: &str, part: &str) -> Option<String> {
 }
 
 impl Asset {
+    /// Only upgrade or remove a previous Skill if both the project and this
+    /// build recognize the exact bytes at this guide's fixed path.
+    pub(super) fn previous_skill(&self, bytes: &[u8], owner: &Ownership) -> bool {
+        let (Content::Skill(guide), Some(digest)) = (&self.content, owner.created.as_deref())
+        else {
+            return false;
+        };
+        owner.fragments.is_empty()
+            && guide.previous_digests().contains(&digest)
+            && sha256(bytes) == digest
+    }
+
     pub fn install(&self, old: Option<&[u8]>) -> Result<(Vec<u8>, Ownership)> {
         let before = old
             .map(std::str::from_utf8)
@@ -292,6 +304,9 @@ impl Asset {
     }
 
     pub fn remove(&self, old: &[u8], receipt: &Ownership) -> Result<Option<Vec<u8>>> {
+        if self.previous_skill(old, receipt) {
+            return Ok(None);
+        }
         if receipt.created.as_deref() == Some(&sha256(old)) {
             // Even a forged receipt cannot claim unrelated user bytes.
             if self.install(None)?.0 == old {
