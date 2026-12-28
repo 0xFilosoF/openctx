@@ -65,6 +65,14 @@ A shell write may bypass an editor hook.
   units by flag removes the other unit inherited from a request file.
   A token budget can reuse the file's tokenizer. Mixing units on the
   command line fails. `--max-items` limits concepts including prerequisites.
+- `--expect-policy ID` asserts that a named workspace policy matched at least
+  one of the resolved paths. Repeat for every expected policy. An empty diff
+  alone still needs a task, path or required ID (exit 2). For valid input the CLI exits
+  4 without a packet if a policy is missing or unmatched, even if a text
+  search or `--require` would return the same rule. A `--bundle` override
+  bypasses policies, so the assertion fails. Keep the expected IDs in trusted
+  CI. For a per-file check, pass one path at a time. Review the policy itself
+  and test the behavior separately. This flag does not change request JSON.
 - `--require ID` requires complete delivery of each listed ID and dependency.
   `--require-match` only checks for a nonempty result. `--allow-partial`
   accepts recoverable input errors and keeps mandatory delivery checks.

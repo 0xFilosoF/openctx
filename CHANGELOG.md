@@ -17,6 +17,7 @@
 - Check path policy IDs and dependencies before delivery. A missing, filtered or empty required rule degrades local readiness and fails strict checks.
 - Resolve verification at request time, including in reusable indexes. Later reviews cannot raise earlier trust.
 - Require full delivery of every labelled mandatory concept in the evaluation gate.
+- `pack --expect-policy ID` lets CI reject a lookup if an expected workspace policy fails to match the supplied paths.
 - Compare paired, first-pass implementation outcomes with `scripts/trial_quality.py`. Delivery and resource measurements alone cannot qualify a result.
 
 ## 0.2.0

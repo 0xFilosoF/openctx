@@ -1,5 +1,7 @@
 # Trial protocol and results template
 
+See [the glossary and ADR experiment](decision-checks.md) for per-task outcomes and offline delivery checks.
+
 Run the offline smoke test first. Python 3.9+ uses only the standard library. The test creates a fresh tree per session. It does not launch a model.
 
 ```sh

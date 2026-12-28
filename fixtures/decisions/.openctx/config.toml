@@ -1,0 +1,20 @@
+schema = 1
+
+[[bundles]]
+alias = "adr"
+root = "docs/adr"
+
+[[policies]]
+id = "outbound"
+paths = ["src/outbound/**"]
+require = ["adr:retry"]
+
+[[policies]]
+id = "exports"
+paths = ["src/reports/**"]
+require = ["adr:report"]
+
+[[policies]]
+id = "retention"
+paths = ["src/support/**"]
+require = ["adr:cleanup"]

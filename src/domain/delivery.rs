@@ -84,6 +84,26 @@ pub(crate) struct Delivery {
     pub origins: BTreeMap<String, BTreeSet<String>>,
 }
 
+impl Delivery {
+    /// A text hit or an explicitly requested ID cannot stand in for a path policy.
+    pub(crate) fn check_expected(&self, expected: &[String]) -> Result<()> {
+        if expected.iter().any(|id| !identifier(id)) {
+            return Err(Error::usage(
+                "Use policy IDs matching [a-z][a-z0-9-]{0,31} with --expect-policy.",
+            ));
+        }
+        for id in expected {
+            if !self.matches.contains_key(id) {
+                return Err(Error::required(format!(
+                    "Expected policy {id} did not match. Check the workspace configuration and exact paths."
+                ))
+                .details(json!({"unmatched_policy": id})));
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Resolved {
     /// Apply only to delivery requests. Discovery and audit commands keep their own scope.
     pub(crate) fn with_policies(mut self, cfg: &Config) -> Self {

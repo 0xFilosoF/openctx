@@ -354,6 +354,9 @@ pub(super) struct Pack {
     /// Require a qualified ID and all of its prerequisites. Repeatable.
     #[arg(long = "require", value_name = "ID")]
     pub required: Vec<String>,
+    /// Fail unless each named workspace policy matched at least one path. Repeatable.
+    #[arg(long = "expect-policy", value_name = "ID")]
+    pub expected_policies: Vec<String>,
     /// Require this snapshot digest, given as 64 lowercase hex digits.
     #[arg(long, value_name = "SHA256")]
     pub expect_snapshot: Option<String>,

@@ -306,6 +306,7 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
         Action::Pack(mut args) => {
             let git = std::mem::take(&mut args.git);
             let (partial, require_match) = (args.allow_partial, args.hints.require_match);
+            let expected = std::mem::take(&mut args.expected_policies);
             let mut r = pack_args(*args, &cwd, report_json)?;
             r.format = cli.format.or(r.format);
             *report_json = r.format == Some(Format::Json);
@@ -313,6 +314,7 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
             let p = project()?;
             let req = resolve(&p, r, &git)?.with_policies(&p.config);
             req.check_scope()?;
+            req.delivery.check_expected(&expected)?;
             let delivered = Workspace::load(p)?.deliver(&req, partial, require_match)?;
             return Ok(Output {
                 bytes: delivered.bytes,
