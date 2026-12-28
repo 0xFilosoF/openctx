@@ -28,20 +28,31 @@ linked docs and OpenCtx each passed 8/8 behavior checks, compared with
 4/8 for short instructions alone. In a [pytest CSV experiment](https://github.com/0xFilosoF/openctx/blob/main/docs/business-use.md)
 both documented approaches yielded two accepted patches out of three.
 
-**What OpenCtx adds is a check you can run before an edit.** From this
-checkout, try the [same glossary and ADRs](https://github.com/0xFilosoF/openctx/tree/main/fixtures/decisions)
-used in the first experiment.
+## Require a glossary and two ADRs
+
+In [this example](https://github.com/0xFilosoF/openctx/tree/main/examples/glossary),
+`docs/GLOSSARY.md` defines an event and an attempt. A policy for
+`src/outbound/**` requires the retry ADR. Its OKF header makes the glossary
+and the persistence ADR mandatory with
+`x-openctx-requires: ["/GLOSSARY.md", "/adr/identity.md"]`.
+
+From this checkout, try
 
 ```sh
-cargo run --locked -- -C fixtures/decisions pack --path src/outbound/send.py \
+cargo run --locked -- -C examples/glossary pack --path src/outbound/send.py \
   --expect-policy outbound --format json --explain
 ```
 
-You should see `adr:retry` and `adr:identity` in full. Change the path to
-`src/moved.py`. The command now exits 4 with no packet, even if you add
-`--require adr:retry`. A readable ADR can still be outside the expected
-policy. Have CI check each protected destination against a trusted policy
-and test the actual change.
+You should see `local:adr/retry`, `local:GLOSSARY` and `local:adr/identity`
+in full. Delete the glossary in a disposable copy or change the destination
+to `src/moved.py`. The host now gets exit 4 with no packet. It can stop the
+edit and ask the team to restore the missing decision or fix the scope.
+
+**Limits.** A Markdown link alone makes no delivery guarantee. OpenCtx
+requires whole documents, so split a large glossary into individual terms
+when scope matters. `init` collects draft references and an owner approves
+the rules. `check --strict` checks structure and dependencies. Contradictory
+prose can still pass. Use review and behavior tests to catch it.
 
 ## Install
 

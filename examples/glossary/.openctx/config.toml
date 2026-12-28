@@ -1,0 +1,10 @@
+schema = 1
+
+[[bundles]]
+alias = "local"
+root = "docs"
+
+[[policies]]
+id = "outbound"
+paths = ["src/outbound/**"]
+require = ["local:adr/retry"]

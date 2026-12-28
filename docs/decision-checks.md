@@ -96,3 +96,27 @@ This is one regression case. The smallest commit can still be incidental.
 The new records are drafts. No approved rule is available at this stage.
 A reviewer still needs to decide what behavior to require and for which
 paths. Ordinary delivery correctly stays empty in this checkout.
+
+## When does the glossary itself reach the agent?
+
+The coding trial used the glossary as a navigation aid. A separate
+[example](../examples/glossary/) requires the definitions themselves.
+Run `python3 scripts/check_glossary.py --binary target/debug/openctx`
+to exercise it on a temporary copy.
+
+| Reference from the retry ADR | Required documents |
+| --- | --- |
+| Markdown link to a plain glossary | Retry and identity ADRs |
+| Same link after adding OKF frontmatter | Retry and identity ADRs |
+| Glossary listed in `x-openctx-requires` | Both ADRs and the full glossary |
+
+The third lookup includes the billing term too. Required delivery works at
+document granularity. For a larger vocabulary, put each critical definition
+in a separate OKF document and require its path. Keep a glossary index for
+people. Missing or draft glossary content blocks delivery. A previously
+pinned snapshot catches an edit to a valid definition.
+
+Changing the definition to require a new business ID on every retry still
+passed `check --strict` in 0.3.0. That contradicts the recovery decision.
+The snapshot can detect a change but cannot decide which statement is true.
+A restart test should prove the stored event ID wins over a fresh proposal.
