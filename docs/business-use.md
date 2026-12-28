@@ -125,7 +125,8 @@ remain supported. Keep just one configuration.
 
 1. **Find evidence.** Preview `openctx init --dry-run --format json`. On a
    fresh project run `openctx init`, inspect the reported Git revision and
-   truncation, then use `openctx init --path FILE` for a missed module.\n   Authorized local authors can inspect each draft with `openctx get ID --original`. Collection
+   truncation, then use `openctx init --path FILE` for a missed module.
+   Authorized local authors can inspect each draft with `openctx get ID --original`. Collection
    produces up to twelve draft references. A normal packet may still be empty.
    Use `init --empty` to curate from scratch. For [existing OKF](workflow.md#existing-okf)
    try `openctx --bundle DIR check --format json` and adopt it with
