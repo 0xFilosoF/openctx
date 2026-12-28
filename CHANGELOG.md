@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0-rc.2 (Unreleased)
+## 0.3.0
 
 ### Added
 
@@ -22,6 +22,12 @@
 - Require full delivery of every labelled mandatory concept in the evaluation gate.
 - `pack --expect-policy ID` lets CI reject a lookup if an expected workspace policy fails to match the supplied paths.
 - Compare paired, first-pass implementation outcomes with `scripts/trial_quality.py`. Delivery and resource measurements alone cannot qualify a result.
+
+### Fixed
+
+- Preserve repository-relative source links for scoped setup inside a monorepo. Reject config paths as bundle roots and let authorized authors inspect the original draft under strict delivery limits.
+- Respect server and project trust requirements in draft guidance. Refer expired drafts to the owner.
+- Reject inconsistent first-pass counts and incomplete comparisons. Test both packaged Skills from an isolated archive build.
 
 ## 0.2.0
 

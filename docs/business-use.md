@@ -56,7 +56,7 @@ require = ["local:retry"]
 ```sh
 openctx add claude --dry-run
 openctx add claude
-openctx pack --path src/outbound/send.py --format json --explain
+openctx pack --path src/outbound/send.py --expect-policy outbound --format json --explain
 ```
 
 Check `requirements.matches.outbound` and the full texts of `local:retry`
@@ -125,7 +125,7 @@ remain supported. Keep just one configuration.
 
 1. **Find evidence.** Preview `openctx init --dry-run --format json`. On a
    fresh project run `openctx init`, inspect the reported Git revision and
-   truncation, then use `openctx search Review --all-statuses`. Collection
+   truncation, then use `openctx init --path FILE` for a missed module.\n   Authorized local authors can inspect each draft with `openctx get ID --original`. Collection
    produces up to twelve draft references. A normal packet may still be empty.
    Use `init --empty` to curate from scratch. For [existing OKF](workflow.md#existing-okf)
    try `openctx --bundle DIR check --format json` and adopt it with
@@ -160,7 +160,7 @@ min_trust = "human-reviewed"
 ```sh
 openctx check --strict
 openctx pack --task 'Reduce latency' --path src/delivery/send.rs \
-  --max-bytes 8192 --format json --explain
+  --expect-policy delivery --max-bytes 8192 --format json --explain
 ```
 
 5. **Verify the handoff.** Stop on failure. For this change, expect the
@@ -172,9 +172,10 @@ openctx pack --task 'Reduce latency' --path src/delivery/send.rs \
    eligibility use the current time.
 6. **Verify the change.** In trusted CI check the actual diff against the
    intended policy. Use `pack --base REV --head HEAD` for committed changes.
-   Include uncommitted paths explicitly during development. Verify expected
-   matches even on exit 0. A missing path or removed policy can give an
-   empty success. A `--bundle` override bypasses workspace policies. Keep
+   Include uncommitted paths explicitly during development. Use
+   `--expect-policy delivery` for this worker. In a batch, one matching
+   path is enough. Check each destination separately after a move.
+   A `--bundle` override bypasses workspace policies. Keep
    review-only overrides out of this check. Test a retry after a failed
    send and assert both attempts use the persisted ID. Record exceptions,
    review time and rework. Retire obsolete decisions.

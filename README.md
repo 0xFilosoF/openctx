@@ -22,24 +22,41 @@ texts with citations or fails without a packet if a prerequisite is missing,
 expired or below the review threshold. The host must check the intended
 policy matched. Tests still decide whether the code works.
 
-Use a glossary and linked ADRs alone when agents reliably find and apply
-the decisions. In a small pytest CSV experiment, linked docs and OpenCtx
-each yielded two accepted patches out of three. The reason to add OpenCtx
-is a repeatable check for missing decisions across files and sessions.
-[Try the delivery check and see the evidence](https://github.com/0xFilosoF/openctx/blob/main/docs/business-use.md).
+If your agents reliably find and apply linked ADRs, keep that workflow.
+In [24 small coding runs](https://github.com/0xFilosoF/openctx/blob/main/docs/decision-checks.md),
+linked docs and OpenCtx each passed 8/8 behavior checks, compared with
+4/8 for short instructions alone. In a [pytest CSV experiment](https://github.com/0xFilosoF/openctx/blob/main/docs/business-use.md)
+both documented approaches yielded two accepted patches out of three.
+
+**What OpenCtx adds is a check you can run before an edit.** From this
+checkout, try the [same glossary and ADRs](https://github.com/0xFilosoF/openctx/tree/main/fixtures/decisions)
+used in the first experiment.
+
+```sh
+cargo run --locked -- -C fixtures/decisions pack --path src/outbound/send.py \
+  --expect-policy outbound --format json --explain
+```
+
+You should see `adr:retry` and `adr:identity` in full. Change the path to
+`src/moved.py`. The command now exits 4 with no packet, even if you add
+`--require adr:retry`. A readable ADR can still be outside the expected
+policy. Have CI check each protected destination against a trusted policy
+and test the actual change.
 
 ## Install
 
 Use Rust 1.94 or newer. Check for an existing executable with `command -v openctx` on Unix or `Get-Command openctx` in PowerShell. Other projects use this name. Check the package owner and use a separate Cargo `--root` to keep installations side by side.
 
-This checkout targets 0.3.0-rc.2. Use `cargo install --path . --locked` for the initialization workflow below and check `openctx version` in the client environment. To install a published release from crates.io, run
+To install 0.3.0 from this checkout, run
 
 ```sh
-cargo install openctx --locked
+cargo install --path . --locked
 openctx version --format json
 ```
 
-To build from a checkout, use `cargo install --path . --locked`. Append `--features tokenizer` to either install command for offline `cl100k_base` token budgets. For optional offline multilingual discovery, use `--features semantic` and [provision the pinned local profile](https://github.com/0xFilosoF/openctx/blob/main/docs/semantic.md). Installation writes the Cargo executable only.
+Once published, use `cargo install openctx --version '=0.3.0' --locked`
+for the same release from crates.io. Check the version in the client environment.
+Append `--features tokenizer` to either install command for offline `cl100k_base` token budgets. For optional offline multilingual discovery, use `--features semantic` and [provision the pinned local profile](https://github.com/0xFilosoF/openctx/blob/main/docs/semantic.md). Installation writes the Cargo executable only.
 
 ### Connect Claude Code
 

@@ -43,6 +43,10 @@ jq -e '.schema == "packet.v2" and .items[0].required and
     .retrieval == {"mode":"fallback","route":"lexical"}' required.json > /dev/null
 run_cli skill print > printed.md
 cmp "$src/skills/openctx-workflow/SKILL.md" printed.md
+run_cli skill install --target claude
+run_cli skill check --target claude
+cmp printed.md .claude/skills/openctx-workflow/SKILL.md
+cmp "$src/skills/openctx-author/SKILL.md" .claude/skills/openctx-author/SKILL.md
 run_cli skill install --target agents
 run_cli skill check --target agents
 cmp printed.md .agents/skills/openctx-workflow/SKILL.md
