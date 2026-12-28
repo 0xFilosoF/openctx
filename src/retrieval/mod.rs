@@ -132,7 +132,7 @@ fn required_root(index: &Index, id: &str, req: &Resolved) -> Result<(usize, Vec<
     let doc = &index.docs[target];
     if let Some(reason) = exclusion(doc, req) {
         return Err(Error::required(format!(
-            "Required concept {id} is excluded ({reason})."
+            "Required concept is excluded ({reason})."
         )));
     }
     if doc.empty_rule() {
