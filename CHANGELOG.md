@@ -13,6 +13,7 @@
 
 ### Changed
 
+- Both packaged examples now use `.openctx/config.toml` and `.openctx/knowledge/`. Moving the delivery bundle changes its citation paths and snapshot ID. The rule IDs stay the same.
 - Clarify flag scope in help. Explicit byte or token limits replace an inherited budget in the other unit. Reject simultaneous byte and token flags and `index build --as-of`.
 - Setup distinguishes a successful local lookup from client use and flags a missing or different executable on PATH.
 - Empty MCP lookups explain draft filtering when relevant. The reader and author Skills connect reviewed rules to independent behavior checks.

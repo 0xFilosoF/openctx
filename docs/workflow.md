@@ -5,12 +5,15 @@ The CLI retrieves evidence locally. The host controls permissions, delegation, d
 ## Read-only review example
 
 Run these commands in `examples/delivery` with the binary on PATH.
+The [configuration](../examples/delivery/.openctx/config.toml) selects
+`.openctx/knowledge/`. The ID `local:rules/retry` points to
+[.openctx/knowledge/rules/retry.md](../examples/delivery/.openctx/knowledge/rules/retry.md).
 
 ```sh
 openctx pack --request request.v1.json
 openctx pack --role reviewer --require local:rules/retry \
   --as-of 2026-12-01T00:00:00Z --format json \
-  --expect-snapshot f6d05eeb3667c3f0682de374842bec7687da1d806ee58bc3382cd42744db3ef8
+  --expect-snapshot 0f11ea81893a0f5a70ed5624f8e410c93d38bb71eb0279601ba8ebb7d8616d8e
 ```
 
 The coordinator checks the first response and chooses the retry invariant. The second packet marks that ID as required. Send the second packet with [the read-only handoff](../examples/delivery/handoff.v1.json). The [example result](../examples/delivery/result.v1.json) records the exact rule and the missing implementation evidence. An empty test list means no test ran.
@@ -25,7 +28,9 @@ For a conflict example run `openctx -C fixtures/eval pack --task retention --as-
 
 ## Existing OKF
 
-Try a bundle in place before installing integrations.
+New bundles live in `.openctx/knowledge/` by default. If a producer already
+maintains `.okf/knowledge/`, try it in place before installing integrations.
+The last command records that directory in `.openctx/config.toml` on first setup.
 
 ```sh
 openctx --bundle .okf/knowledge check --format json
@@ -66,6 +71,8 @@ openctx search Review --all-statuses
 ```
 
 New projects use `.openctx/config.toml` and `.openctx/knowledge/`.
+Look for collected drafts in `.openctx/knowledge/review/`. A reviewed rule
+can live at `.openctx/knowledge/rules/retry.md`.
 `init` and the first `add` share discovery and collection. An unambiguous
 `knowledge/`, `.okf/knowledge/` or `.openctx/knowledge/` is adopted in place.
 Resolve multiple candidates or a nonstandard OKF index with `--root DIR`.
@@ -167,7 +174,7 @@ Run in a trusted checkout with the installed binary on PATH. The nearest
 including a linked worktree, or the current directory outside Git.
 Choose an existing relative directory with `--root` when a nonstandard OKF
 index is detected. Setup leaves all Markdown in the bundle untouched. A
-nonempty workspace gets a read-only lookup of a known eligible ID. For an
+workspace with eligible knowledge gets a read-only lookup of a known ID. For an
 empty workspace give the returned first task to `openctx-author`.
 
 | Agent | Project location | Reader and author | Edit fallback |

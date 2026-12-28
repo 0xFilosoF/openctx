@@ -24,8 +24,19 @@ records the decision and an OKF rule cites its source. A glossary may be all
 a small team needs. A custom document checker can provide similar controls.
 Compare the cost of maintaining it with the cost of adding OpenCtx.
 
+## Start a new knowledge base
+
+Run `openctx init --empty` to curate the first decisions yourself.
+The [glossary example](../examples/glossary/) puts `GLOSSARY.md`,
+`adr/retry.md` and `adr/identity.md` under `.openctx/knowledge/`.
+Its [policy](../examples/glossary/.openctx/config.toml) in `.openctx/config.toml`
+requires `local:adr/retry` for edits under `src/outbound/`. The retry ADR
+requires the other two files. See the [delivery check](decision-checks.md#when-does-the-glossary-itself-reach-the-agent).
+
 ## Keep existing decisions in place
 
+If your team already maintains `docs/adr/`, use that folder as the bundle
+root. The ID for `docs/adr/retry.md` is then `local:retry`.
 Start with the ADR that already explains the incident. A folder of plain
 Markdown needs some preparation. OpenCtx skips files without a nonempty
 `type` in YAML frontmatter. Preserve the existing text. For example, add
@@ -120,8 +131,8 @@ show that an agent obeys a rule or that the change saves money.
 
 ## Put one decision to work
 
-New workspaces use `.openctx/config.toml`. Existing `openctx.toml` files
-remain supported. Keep just one configuration.
+New workspaces default to `.openctx/config.toml` and `.openctx/knowledge/`.
+Existing `openctx.toml` files remain supported. Keep just one configuration.
 
 1. **Find evidence.** Preview `openctx init --dry-run --format json`. On a
    fresh project run `openctx init`, inspect the reported Git revision and

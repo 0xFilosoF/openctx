@@ -1,6 +1,8 @@
 # openctx · Technical specification
 
-This document records the original design. For the 0.3.0 release
+This document records the original design. The workspace paths and worked
+example follow 0.3.0 so the commands run against the current checkout.
+For the full 0.3.0 release
 see [setup and migration](workflow.md#upgrade-from-02), the [CLI guide](cli-guide.md),
 [architecture decisions](adr/) and [measurements](evaluation.md).
 
@@ -188,16 +190,24 @@ The build MUST NOT call Git, fetch the upstream repository or execute its script
 
 ### 5.1 Configuration
 
-Discover the nearest `openctx.toml` from the working directory upward, stopping at the first directory containing `.git` or the filesystem root, whichever comes first. Check that directory too. An explicit `--config` takes precedence. Its parent is the workspace root. `--bundle DIR` replaces discovery with one root named `local` and built-in defaults. It conflicts with `--config`. No home-directory or network configuration is loaded.
+Discover the nearest `.openctx/config.toml` or legacy `openctx.toml` from the
+working directory upward. Check the first directory containing `.git` before
+stopping. Discovery rejects both files at the same level. An explicit
+`--config` takes precedence. For `.openctx/config.toml` the workspace root is
+the project directory containing `.openctx/`. Other config files use their
+parent directory. `--bundle DIR` replaces discovery with one root named
+`local` and built-in defaults. It conflicts with `--config` and bypasses
+workspace policies. No home-directory or network configuration is loaded.
 
-A minimal project configuration follows. Omitted values take the defaults shown.
+Save the following configuration as `.openctx/config.toml`. Omitted selection
+and limit values take the defaults shown.
 
 ```toml
 schema = 1
 
 [[bundles]]
 alias = "local"
-root = "knowledge"
+root = ".openctx/knowledge"
 
 [selection]
 max_bytes = 16384
@@ -334,7 +344,7 @@ Take at most the first 32 direct hits as graph seeds. Include mandatory roots as
 
 ### 6.4 Reproducible worked case
 
-Use the configuration in §5.1. The following three files form the complete `examples/delivery/knowledge/` bundle. All content is synthetic. The first file is `index.md`.
+Use the configuration in §5.1. The following three files form the complete `examples/delivery/.openctx/knowledge/` bundle. All content is synthetic. The first file is `index.md`.
 
 ```markdown
 ---
@@ -390,7 +400,7 @@ Use the full executable name `openctx` in documentation and generated instructio
 
 | Command | Input and behavior | Default output | Writes |
 |---|---|---|---|
-| `openctx init` | Create `openctx.toml` pointing to `knowledge/` and create that directory if missing. Support `--root DIR` and `--dry-run`. Never alter existing knowledge. | Planned or completed paths | Config and empty directory only |
+| `openctx init` | Default to `.openctx/config.toml` and `.openctx/knowledge/`. Adopt existing OKF in place. Use `--root DIR` to choose a bundle, `--empty` to skip Git or `--path FILE` for scoped collection. Preserve existing files. | Preview with `--dry-run` or report setup | Config, bundle directory and any new draft references under `review/` |
 | `openctx version` | Print binary version, supported OKF profile, upstream commit, ranking version, schema version and enabled features. | Text | None |
 | `openctx check` | Classify conformance, quality and policy findings. `--strict` fails on warnings. `--base REV` appends an impact report. | Text | None |
 | `openctx search QUERY` | Return ranked direct matches, title, source ID, reasons and policy status. Default limit 10. `--all-statuses` is an explicit audit view. | Text | None |
@@ -514,7 +524,7 @@ The following decoded example uses the three LF-terminated files in §6.4 and th
 {
   "schema": "packet.v1",
   "outcome": "ok",
-  "snapshot_id": "f6d05eeb3667c3f0682de374842bec7687da1d806ee58bc3382cd42744db3ef8",
+  "snapshot_id": "0f11ea81893a0f5a70ed5624f8e410c93d38bb71eb0279601ba8ebb7d8616d8e",
   "code_ref": null,
   "as_of": "2026-12-01T00:00:00Z",
   "ranking": "lexical-v2",
@@ -526,7 +536,7 @@ The following decoded example uses the three LF-terminated files in §6.4 and th
       "id": "local:rules/retry",
       "type": "Rule",
       "title": "Retry",
-      "file": "knowledge/rules/retry.md",
+      "file": ".openctx/knowledge/rules/retry.md",
       "sha256": "f837ecf807e3f667ecbc5e60641e43e3ba51d50305a391842c1d3dae4489d9ed",
       "lines": [7, 7],
       "status": "stable",
@@ -579,7 +589,7 @@ A minimal handoff and result for an **illustrative read-only review** follow. Th
   "task_id": "delivery-review-1",
   "goal": "Check the identity rule across delivery attempts.",
   "role": "reviewer",
-  "snapshot_id": "f6d05eeb3667c3f0682de374842bec7687da1d806ee58bc3382cd42744db3ef8",
+  "snapshot_id": "0f11ea81893a0f5a70ed5624f8e410c93d38bb71eb0279601ba8ebb7d8616d8e",
   "as_of": "2026-12-01T00:00:00Z",
   "code_ref": null,
   "required": ["local:rules/retry"],
@@ -592,7 +602,7 @@ A minimal handoff and result for an **illustrative read-only review** follow. Th
 {
   "schema": "result.v1",
   "task_id": "delivery-review-1",
-  "snapshot_id": "f6d05eeb3667c3f0682de374842bec7687da1d806ee58bc3382cd42744db3ef8",
+  "snapshot_id": "0f11ea81893a0f5a70ed5624f8e410c93d38bb71eb0279601ba8ebb7d8616d8e",
   "code_ref": null,
   "status": "blocked",
   "findings": ["The rule requires reuse of the original event ID."],
@@ -696,9 +706,9 @@ Pin the compatibility environment and PyYAML with hashes in contributor tooling.
 
 ```sh
 python3 upstream/okf/skills/okf-generate/scripts/validate.py \
-  examples/delivery/knowledge --strict --json --now 2026-12-01T00:00:00Z
+  examples/delivery/.openctx/knowledge --strict --json --now 2026-12-01T00:00:00Z
 python3 upstream/okf/skills/okf-consume/scripts/scan.py \
-  examples/delivery/knowledge --json --now 2026-12-01T00:00:00Z
+  examples/delivery/.openctx/knowledge --json --now 2026-12-01T00:00:00Z
 ```
 
 Expected reference result — three files checked, zero errors, zero warnings, two stable unverified concepts and no stale concepts. Compare the Rust reader's IDs, status, trust, freshness and replacement behavior with reference output on the shared fixtures. Strip machine-specific paths before comparisons. Compare semantic fields instead of Python message wording. Keep a separate suite for resource limits, selection policy and differences between YAML implementations.
@@ -776,8 +786,9 @@ keywords = ["okf", "context", "cli", "agents", "retrieval"]
 categories = ["command-line-utilities", "development-tools"]
 include = [
   "/Cargo.toml", "/Cargo.lock", "/src/**", "/README.md", "/LICENSE",
-  "/THIRD_PARTY.md", "/CHANGELOG.md", "/skills/openctx-workflow/**",
-  "/compat/okf.lock.toml", "/schemas/v1/**", "/examples/delivery/**"
+  "/THIRD_PARTY.md", "/CHANGELOG.md", "/skills/**",
+  "/compat/okf.lock.toml", "/schemas/v1/**", "/schemas/v2/**",
+  "/examples/delivery/**", "/examples/glossary/**"
 ]
 
 [lib]

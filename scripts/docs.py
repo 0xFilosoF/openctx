@@ -5,6 +5,7 @@ import re
 
 root = Path.cwd()
 docs = [*root.glob("*.md"), *root.glob("docs/**/*.md"), *root.glob("skills/**/*.md"),
+        *root.glob("examples/**/*.md"),
         *root.glob("compat/*.md"), *root.glob(".github/**/*.md")]
 prefix = "https://github.com/0xFilosoF/openctx/blob/main/"
 for doc in docs:

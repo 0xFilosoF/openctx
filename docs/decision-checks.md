@@ -23,7 +23,8 @@ In the last condition the host also ran `pack` with the destination path and
 expected policy before the first edit. It supplied the two relevant full
 texts for each protected path. The labels control received no extra text.
 The pilot used the legacy config location and a prerelease binary. The
-fixture here keeps the same configuration in `.openctx/config.toml`.
+fixture here keeps the same configuration in `.openctx/config.toml` and
+reads the original `docs/adr/` in place.
 
 - Both models implemented retry identity across restarts in every condition.
 - Without the docs both missed the inclusive 5 ms threshold for the CI file.
@@ -93,7 +94,8 @@ test files. The [selection rule](adr/0019-scoped-collection.md) now uses
 the size of each joint change. Check the cited patch and subsequent history.
 This is one regression case. The smallest commit can still be incidental.
 
-The new records are drafts. No approved rule is available at this stage.
+The new records are drafts in `.openctx/knowledge/review/`.
+No approved rule is available at this stage.
 A reviewer still needs to decide what behavior to require and for which
 paths. Ordinary delivery correctly stays empty in this checkout.
 
@@ -101,6 +103,8 @@ paths. Ordinary delivery correctly stays empty in this checkout.
 
 The coding trial used the glossary as a navigation aid. A separate
 [example](../examples/glossary/) requires the definitions themselves.
+Its `.openctx/config.toml` selects `.openctx/knowledge/`, which contains
+`GLOSSARY.md` and both files in `adr/`.
 Run `python3 scripts/check_glossary.py --binary target/debug/openctx`
 to exercise it on a temporary copy.
 

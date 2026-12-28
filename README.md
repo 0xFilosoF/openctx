@@ -28,13 +28,36 @@ linked docs and OpenCtx each passed 8/8 behavior checks, compared with
 4/8 for short instructions alone. In a [pytest CSV experiment](https://github.com/0xFilosoF/openctx/blob/main/docs/business-use.md)
 both documented approaches yielded two accepted patches out of three.
 
+## Where files go
+
+In a new project, `openctx init` and the first `openctx add claude` use
+`.openctx/` at the project root. Both examples below use this layout.
+
+```text
+.openctx/
+  config.toml      # bundle roots and path policies
+  knowledge/       # OKF Markdown, including your glossary and ADRs
+    review/        # draft references when setup finds Git evidence
+  clients.json     # ownership records for integrations managed by add
+```
+
+`openctx init --empty` creates the workspace without collecting drafts.
+Claude Code still reads its own `CLAUDE.md`, `.claude/skills/`,
+`.claude/settings.json` and `.mcp.json`. Existing OKF files can stay in
+`docs/adr/` or another configured directory. See
+[using existing decisions](https://github.com/0xFilosoF/openctx/blob/main/docs/business-use.md#keep-existing-decisions-in-place)
+and [upgrading from 0.2](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#upgrade-from-02).
+
 ## Require a glossary and two ADRs
 
-In [this example](https://github.com/0xFilosoF/openctx/tree/main/examples/glossary),
-`docs/GLOSSARY.md` defines an event and an attempt. A policy for
-`src/outbound/**` requires the retry ADR. Its OKF header makes the glossary
-and the persistence ADR mandatory with
-`x-openctx-requires: ["/GLOSSARY.md", "/adr/identity.md"]`.
+In `examples/glossary/`, [.openctx/knowledge/GLOSSARY.md](examples/glossary/.openctx/knowledge/GLOSSARY.md)
+defines an event and an attempt. The [policy](examples/glossary/.openctx/config.toml)
+for `src/outbound/**` requires the [retry ADR](examples/glossary/.openctx/knowledge/adr/retry.md).
+Its OKF header makes the glossary and the
+[persistence ADR](examples/glossary/.openctx/knowledge/adr/identity.md)
+mandatory with `x-openctx-requires: ["/GLOSSARY.md", "/adr/identity.md"]`.
+The leading `/` starts at the bundle root (`.openctx/knowledge/` here).
+Policy paths start at the project root.
 
 From this checkout, try
 
@@ -126,7 +149,7 @@ The regular build needs neither a submodule checkout nor Python. Cargo may need 
 
 ```text
 Retry (Rule) · local:rules/retry
-knowledge/rules/retry.md · lines 7–7
+.openctx/knowledge/rules/retry.md · lines 7–7
 ```
 
 > Reuse the original event ID on every attempt.
@@ -152,8 +175,9 @@ To repeat the pilot, run the held-out comparison. The full strategy must satisfy
 ## Use your own project
 
 Run `openctx init --dry-run` to preview file changes, then `openctx init`.
-A new project receives up to twelve draft references to committed tests,
-glossaries and decisions. Review the sources with `openctx search TERM --all-statuses`.
+In a new project, `.openctx/knowledge/review/` can receive up to twelve draft
+references to committed tests, glossaries and decisions. Review the sources
+with `openctx search TERM --all-statuses`.
 Use `openctx init --empty` to skip Git. Existing directories keep their contents.
 For [existing OKF](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#existing-okf),
 try `--bundle DIR` for a one-off read or `openctx init --root DIR` to keep using it in place.
@@ -170,7 +194,7 @@ Follow `next_action` to check the sources and propose one rule and a regression
 test. `drafts` counts material awaiting review. When `eligible_rules` is zero,
 ordinary requests can still be empty. See [scoped collection](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#collect-for-one-module).
 
-Save a reviewed file such as [the retry rule](examples/delivery/knowledge/rules/retry.md)
+Save a reviewed file such as [the retry rule](examples/delivery/.openctx/knowledge/rules/retry.md)
 at `.openctx/knowledge/rules/retry.md` in a new project, then run
 
 ```sh
@@ -183,7 +207,7 @@ openctx impact --path src/delivery/send.rs
 
 For private task text, pass `--task-file -` and supply UTF-8 on stdin. The task is omitted from output. For machine use pass `--format json`. Outside MCP, successful commands write one LF-terminated result on stdout. Errors go to stderr with empty stdout. Size and timing from `--stats` go to stderr on success.
 
-Discovery stops at the nearest `.openctx/config.toml` or legacy `openctx.toml`, up to and including the first Git boundary. Both layouts anchor paths at the project directory. Keep only one configuration per project. Use `--config FILE` for another workspace or `-C DIR` to change the starting directory. The [example configuration](examples/delivery/openctx.toml) shows every default. Repeat `[[bundles]]` for separate local roots with unique aliases. A missing root fails the command.
+Discovery stops at the nearest `.openctx/config.toml` or legacy `openctx.toml`, up to and including the first Git boundary. Both layouts anchor paths at the project directory. Keep only one configuration per project. Use `--config FILE` for another workspace or `-C DIR` to change the starting directory. The [example configuration](examples/delivery/.openctx/config.toml) shows every default. Repeat `[[bundles]]` for separate local roots with unique aliases. A missing root fails the command.
 
 See the [flag guide](https://github.com/0xFilosoF/openctx/blob/main/docs/cli-guide.md) for request overrides, working edits and command-specific exceptions.
 

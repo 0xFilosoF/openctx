@@ -70,7 +70,7 @@ def compare(blobs, binary, temp):
     sandbox.extend(["--ro-bind", sys.prefix, "/venv", "--ro-bind", str(temp), "/test",
                     "--setenv", "LD_LIBRARY_PATH", f"{sys.base_prefix}/lib",
                     "/venv/bin/python", "-I", "-B"])
-    for fixture in ["examples/delivery/knowledge", "fixtures/eval/ledger",
+    for fixture in ["examples/delivery/.openctx/knowledge", "fixtures/eval/ledger",
                     "fixtures/eval/stock", "fixtures/eval/privacy"]:
         source = ROOT / fixture
         for md in source.rglob("*.md"):

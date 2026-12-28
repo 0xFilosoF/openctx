@@ -2,6 +2,10 @@
 
 ## Propose
 
+In a new project, `.openctx/config.toml` selects `.openctx/knowledge/`.
+The rule `local:rules/retry` below lives at `.openctx/knowledge/rules/retry.md`
+with that layout. For an existing bundle follow its configured root.
+
 ```sh
 openctx propose --base origin/main --head HEAD --format json
 openctx propose --path src/delivery/send.rs --format json

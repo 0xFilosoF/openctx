@@ -23,6 +23,7 @@ include = [
   "/schemas/v1/**",
   "/schemas/v2/**",
   "/examples/delivery/**",
+  "/examples/glossary/**",
 ]
 
 [lib]

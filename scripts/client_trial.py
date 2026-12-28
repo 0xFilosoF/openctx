@@ -21,7 +21,7 @@ def run(client, tools, binary):
                      ("/etc/hosts", "/etc/hosts"), (tools, "/clients"), (binary, "/opt/openctx"),
                      (source / "run.py", "/opt/run.py"), (source / "protocol.py", "/opt/protocol.py"),
                      (source / "proxy.py", "/commands/openctx"),
-                     (ROOT / "examples/delivery/knowledge/rules/retry.md", "/opt/retry.md")]:
+                     (ROOT / "examples/delivery/.openctx/knowledge/rules/retry.md", "/opt/retry.md")]:
         flags.extend(["--ro-bind", str(src), dst])
     env = dict(PATH="/commands:/clients/bin:/usr/bin", HOME="/home/test", USER="test",
                SHELL="/bin/bash", LANG="C.UTF-8", NO_COLOR="1", TERM="dumb",

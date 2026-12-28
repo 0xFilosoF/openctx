@@ -130,7 +130,7 @@ fn golden_and_request_override() {
         vec![
             "pack",
             "--bundle",
-            "knowledge",
+            ".openctx/knowledge",
             "--request",
             "request.v1.json",
             "--path",

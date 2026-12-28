@@ -52,6 +52,9 @@ pub(super) struct Cli {
 #[derive(Subcommand)]
 pub(super) enum Action {
     /// Connect a project agent and check the first eligible rule.
+    ///
+    /// New projects use .openctx/config.toml and .openctx/knowledge/.
+    /// The client keeps its own settings. OpenCtx records managed entries in .openctx/clients.json.
     Add {
         #[arg(value_enum)]
         agent: Agent,
@@ -87,6 +90,9 @@ pub(super) enum Action {
     /// Inspect project configuration, managed entries and local lookup health.
     Status,
     /// Adopt an existing OKF bundle or prepare review drafts from local Git.
+    ///
+    /// New projects use .openctx/config.toml and .openctx/knowledge/.
+    /// Existing bundles stay in place. Use --empty to skip Git collection.
     Init {
         /// Select or create an OKF directory. Collect there only with --path.
         #[arg(long, value_name = "DIR")]

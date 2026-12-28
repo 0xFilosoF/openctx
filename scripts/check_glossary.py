@@ -31,8 +31,8 @@ def check(binary, workspace):
         return sorted(i["id"] for i in packet["items"] if i["required"] and not i["excerpt"])
 
     shutil.copytree(EXAMPLE, workspace)
-    glossary = workspace / "docs/GLOSSARY.md"
-    retry = workspace / "docs/adr/retry.md"
+    glossary = workspace / ".openctx/knowledge/GLOSSARY.md"
+    retry = workspace / ".openctx/knowledge/adr/retry.md"
     terms = glossary.read_text(encoding="utf-8")
     decision = retry.read_text(encoding="utf-8")
     result = {}

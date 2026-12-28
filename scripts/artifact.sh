@@ -35,6 +35,12 @@ jq -e --arg version "$version" --arg commit "$commit" \
 run_cli -C "$src/examples/delivery" check --strict
 run_cli -C "$src/examples/delivery" pack --request request.v1.json > packet.json
 cmp "$repo/tests/golden/delivery.json" packet.json
+run_cli -C "$src/examples/glossary" check --strict
+run_cli -C "$src/examples/glossary" pack --path src/outbound/send.py \
+    --expect-policy outbound --format json --explain > glossary.json
+jq -e '(.items | map(.id) | sort) == ["local:GLOSSARY","local:adr/identity","local:adr/retry"] and
+    all(.items[]; .required and (.excerpt | not) and (.file | startswith(".openctx/knowledge/")))' \
+    glossary.json > /dev/null
 run_cli -C "$src/examples/delivery" search zzznomatch --retrieval fallback --format json > fallback.json
 jq -e '.schema == "search.v2" and .outcome == "empty" and
     .retrieval == {"mode":"fallback","route":"lexical","degraded_reason":"feature_disabled"}' fallback.json > /dev/null

@@ -41,7 +41,9 @@ def main():
         for line in (corpus / f"{split}.jsonl").read_text().splitlines():
             case = json.loads(line)
             compare(split, corpus, packet, dict(case["request"], as_of=case["as_of"]))
-    golden = compare("golden", ROOT / "examples/delivery", ["pack", "--request", "request.v1.json"])
+    # Pre-0.3 binaries need an explicit root to read the new workspace layout.
+    golden = compare("golden", ROOT / "examples/delivery",
+                     ["pack", "--bundle", ".openctx/knowledge", "--request", "request.v1.json"])
     if golden != (ROOT / "tests/golden/delivery.json").read_bytes():
         raise SystemExit("Golden changed")
     for query in ("!!!", "規則", "Проверка", "ledger:journal", "journal, PAYOUT + tax",

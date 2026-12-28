@@ -2,7 +2,7 @@ schema = 1
 
 [[bundles]]
 alias = "local"
-root = "docs"
+root = ".openctx/knowledge"
 
 [[policies]]
 id = "outbound"
