@@ -70,18 +70,58 @@ New projects use `.openctx/config.toml` and `.openctx/knowledge/`.
 `knowledge/`, `.okf/knowledge/` or `.openctx/knowledge/` is adopted in place.
 Resolve multiple candidates or a nonstandard OKF index with `--root DIR`.
 `init --root DIR` can create the directory. `add --root DIR` needs an existing
-directory. Explicit roots and previously configured projects skip collection.
-`init --empty` and `add codex --empty` skip Git and preserve existing files.
+directory. Explicit roots and previously configured projects skip automatic collection.
+`init --empty` and `add claude --empty` skip Git and preserve existing files.
 
 Collection pins local HEAD. The JSON report lists the revision, shallow
 and truncation flags, counts and selected IDs. Inspect each candidate with
-`openctx pack --allow-drafts --require ID` using its reported ID. For a test,
+`openctx get ID --original` using its reported ID for authorized local audit only.
+This view includes unapproved material outside normal delivery. For a test,
 check the assertion and implementation. For a decision, follow its references
 and look for later changes. Write one scoped rule with sources, have it reviewed
 and mark it stable once approved. Remove obsolete draft references during review.
 Ordinary requests exclude drafts. Without readable Git history the report can
 show `no_repository` or `unavailable`. A limit error aborts the transaction.
 See [ADR 0016](adr/0016-initial-evidence.md) for collection limits.
+
+### Collect for one module
+
+If the first twelve references omit an important area, name up to twelve
+distinct, tracked files at the workspace root. These examples assume a
+delivery module with its own test. Use the actual paths in your project.
+
+```sh
+openctx init --path src/delivery/send.rs --path tests/send.rs --dry-run
+openctx init --path src/delivery/send.rs --path tests/send.rs --format json
+openctx pack --allow-drafts --path src/delivery/send.rs --format json
+```
+
+`init --path` works on first setup and on an existing store. It adds
+references under `review/`. Exact inputs come first, followed by tests and
+documentation changed together with the named implementation files. Selection
+is bounded. Both modes skip changes to more than eight implementation
+files and cite the smallest shared change for each pair. A shared commit
+gives a lead to investigate. Confirm actual
+behavior in code and tests. Include the test path explicitly if history
+cannot connect it. Missing files, directory names, globs and incompatible
+options fail before writes.
+
+A non-default store requires both `--root DIR` and `--path FILE` to add
+drafts. Plain adoption never writes knowledge. Collection declines to add
+unreviewed references when the host enables ordinary delivery of drafts.
+For an existing store, inspect `collection.added` and `collection.preserved`.
+OpenCtx leaves earlier versions and hand edits intact. Review preserved files
+against HEAD before relying on them. Repeating the same request at the same
+revision has no effect on files.
+
+Use `next_action` to start the review with a specific ID. Check the source
+and subsequent changes, distinguish observations from team decisions, and
+identify an observable regression test. Write a separate Rule draft and run
+`openctx check --strict`. After approval, run ordinary `pack --path FILE`,
+confirm the rule is present in full, then test the implementation.
+`eligible_rules` is the workspace lookup count. It cannot certify coverage
+of a particular file. A null count means the workspace needs diagnosis.
+See [ADR 0019](adr/0019-scoped-collection.md) for limits and rollback.
 
 ### Upgrade from 0.2
 
@@ -149,6 +189,13 @@ snapshot is observed. Reuse an unchanged packet. Fetch excerpts in full.
 Stop the affected action when a mandatory group fails. A coordinator checks
 the returned IDs and sends the same snapshot, evaluation time, required IDs
 and separate code revision to each delegate. Use independent tests for compliance.
+
+An empty MCP lookup can occur when the project only has draft references.
+Check the paths, omissions, current code and tests. The [MCP guidance](adr/0018-mcp-guidance.md)
+can direct authorized authors to review drafts with the local CLI. The
+server provides no write or audit tools. After review check normal delivery
+by path. For each required rule record its ID, an acceptance check and the
+observed result, including any behavior that remains untested.
 
 Supported edit events trigger a fallback check of the actual target paths.
 A current post-tool receipt suppresses duplicate delivery. Without one the
