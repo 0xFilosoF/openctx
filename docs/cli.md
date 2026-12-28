@@ -14,7 +14,7 @@ Commands:
   remove   Remove unchanged owned entries and keep all project knowledge
   hook     Read one supported PreToolUse or PostToolUse event from stdin
   status   Inspect project configuration, managed entries and local lookup health
-  init     Create a workspace config and an empty knowledge directory
+  init     Adopt an existing OKF bundle or prepare review drafts from local Git
   mcp      Serve read-only tools over local MCP stdio. Use --as-of to pin a handoff
   version  Show binary, ranking, OKF pin and wire versions
   check    Report conformance, quality and policy findings
@@ -81,25 +81,28 @@ Options:
       --config <FILE>
           Read a specific workspace configuration
 
-      --no-mcp
-          Install the CLI route without MCP
+      --empty
+          Skip Git evidence on first setup. Existing files are preserved
 
       --bundle <DIR>
           Use a single local OKF root with default settings
 
-      --no-hooks
-          Skip project hooks
-
-      --dry-run
-          Preview all changes without writing files
+      --no-mcp
+          Install the CLI route without MCP
 
       --format <FORMAT>
           Emit JSON, or Markdown for pack and get
 
           [possible values: md, json]
 
+      --no-hooks
+          Skip project hooks
+
       --as-of <INSTANT>
           Freeze evaluation time at an RFC 3339 instant
+
+      --dry-run
+          Preview all changes without writing files
 
       --stats
           Print elapsed time and measured output size to stderr
@@ -230,7 +233,7 @@ Options:
 ## `openctx init`
 
 ```text
-Create a workspace config and an empty knowledge directory
+Adopt an existing OKF bundle or prepare review drafts from local Git
 
 Usage: openctx init [OPTIONS]
 
@@ -239,16 +242,19 @@ Options:
           Resolve file arguments and discovery from DIR
 
       --root <DIR>
-          [default: knowledge]
+          Select or create a relative OKF directory. Explicit roots skip collection
 
       --config <FILE>
           Read a specific workspace configuration
 
-      --dry-run
-
+      --empty
+          Skip Git evidence. Never clear an existing directory
 
       --bundle <DIR>
           Use a single local OKF root with default settings
+
+      --dry-run
+          Preview the selected root, evidence and file changes without writing
 
       --format <FORMAT>
           Emit JSON, or Markdown for pack and get

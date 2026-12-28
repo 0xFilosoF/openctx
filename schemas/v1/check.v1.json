@@ -259,6 +259,10 @@
       ],
       "type": "object"
     },
+    "path_mapped": {
+      "minimum": 0,
+      "type": "integer"
+    },
     "schema": {
       "const": "check.v1"
     },

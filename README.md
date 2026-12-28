@@ -8,7 +8,7 @@ Give `openctx` a task, changed paths or mandatory rule IDs. It reads local OKF 0
 
 Use Rust 1.94 or newer. Check for an existing executable with `command -v openctx` on Unix or `Get-Command openctx` in PowerShell. Other projects use this name. Check the package owner and use a separate Cargo `--root` to keep installations side by side.
 
-To install a published release from crates.io, run
+This checkout targets 0.3.0-rc.1. Use `cargo install --path . --locked` for the initialization workflow below and check `openctx version` in the client environment. To install a published release from crates.io, run
 
 ```sh
 cargo install openctx --locked
@@ -29,9 +29,10 @@ Choose `claude`, `opencode` or `pi` for another client. Review project settings
 and approve them in the client. Preview with `--dry-run`, use `--no-mcp` for
 CLI delivery or `--no-hooks` to skip edit hooks. On first setup, use
 `--root "existing directory"` to select an existing bundle. Otherwise
-openctx keeps the nearest workspace or creates `knowledge/` and
-`openctx.toml`. No global setting changes. If you have no rules, the
-first task asks the author to propose a sourced draft.
+openctx keeps the nearest workspace, adopts an unambiguous existing
+bundle or creates `.openctx/config.toml` and `.openctx/knowledge/`.
+On first setup it can collect review drafts from local Git. Use
+`openctx add codex --empty` to skip collection. Global settings stay intact.
 
 ```sh
 openctx status --format json
@@ -92,7 +93,15 @@ To repeat the pilot, run the held-out comparison. The full strategy must satisfy
 
 ## Use your own project
 
-Run `openctx init --dry-run` to preview changes, then `openctx init`. This creates `openctx.toml` and an empty `knowledge/` if missing. Existing Markdown is left untouched. Save a reviewed file such as [the retry rule](examples/delivery/knowledge/rules/retry.md) at `knowledge/rules/retry.md`, or point `--bundle DIR` at an existing OKF tree.
+Run `openctx init --dry-run` to preview file changes, then `openctx init`.
+A new project receives up to twelve draft references to committed tests,
+glossaries and decisions. Review the sources with `openctx search TERM --all-statuses`.
+Use `openctx init --empty` to skip Git. Existing directories keep their contents.
+For [existing OKF](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#existing-okf),
+try `--bundle DIR` for a one-off read or `openctx init --root DIR` to keep using it in place.
+
+Save a reviewed file such as [the retry rule](examples/delivery/knowledge/rules/retry.md)
+at `.openctx/knowledge/rules/retry.md` in a new project, then run
 
 ```sh
 openctx check --strict
@@ -104,7 +113,7 @@ openctx impact --path src/delivery/send.rs
 
 For private task text, pass `--task-file -` and supply UTF-8 on stdin. The task is omitted from output. For machine use pass `--format json`. Outside MCP, successful commands write one LF-terminated result on stdout. Errors go to stderr with empty stdout. Size and timing from `--stats` go to stderr on success.
 
-The nearest `openctx.toml` up to and including the first Git boundary sets the workspace. Its parent anchors paths. Use `--config FILE` for another workspace or `-C DIR` to change the starting directory. The [example configuration](examples/delivery/openctx.toml) shows every default. Repeat `[[bundles]]` for separate local roots with unique aliases. A missing root fails the command.
+Discovery stops at the nearest `.openctx/config.toml` or legacy `openctx.toml`, up to and including the first Git boundary. Both layouts anchor paths at the project directory. Keep only one configuration per project. Use `--config FILE` for another workspace or `-C DIR` to change the starting directory. The [example configuration](examples/delivery/openctx.toml) shows every default. Repeat `[[bundles]]` for separate local roots with unique aliases. A missing root fails the command.
 
 ## Selection and evidence
 
@@ -115,7 +124,7 @@ The nearest `openctx.toml` up to and including the first Git boundary sets the w
 - Defaults are 16,384 UTF-8 bytes and eight concepts. For a tokenizer build, use `--budget 2048 --tokenizer cl100k_base`. Limits cover the final serialization, including the last newline. Optional excerpts use complete sections or blocks for lexical hits and the best supporting passage for vector hits.
 - A packet reports `ok`, `partial` or `empty`. `partial` means that a rule was omitted or cut. Review warnings, omission counts and items with `excerpt`, and read a cut rule in full with `openctx get`. `--require-match` makes an empty lookup fail. `--allow-partial` permits recoverable format failures only. `--original` on get and `--all-statuses` on search are audit views.
 - For a reproducible handoff, fix `--as-of`, pass `--expect-snapshot` and repeat shared `--require` IDs. A role is a relevance hint. `--only` limits ranking within a snapshot that still reads every configured root. Configure separate workspaces for different access rights.
-- Only `--base REV` uses Git. `--head REV` defaults to HEAD. The changes since their merge base are compared with local knowledge. A shallow clone may lack that commit, so fetch the full history in CI. Record the code revision separately for non-Git requests.
+- For committed changes use `--base REV`. `--head REV` defaults to HEAD. The changes since their merge base are compared with local knowledge. A shallow clone may lack that commit, so fetch the full history in CI. Record the code revision separately for non-Git requests.
 
 ## Optional multilingual search
 

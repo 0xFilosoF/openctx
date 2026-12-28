@@ -424,7 +424,7 @@ fn deleted_policy_target_and_missing_root_still_gate_in_a_nested_workspace() {
     let repo = tempdir().unwrap();
     let cwd = repo.path().join("nested");
     fs::create_dir(&cwd).unwrap();
-    ok(&cwd, &["init"]);
+    ok(&cwd, &["init", "--root", "knowledge"]);
     git(repo.path(), &["init", "-q"]);
     write(&cwd, "src/old file.rs", "one");
     write(repo.path(), "src/unrelated.rs", "other");
@@ -434,7 +434,7 @@ fn deleted_policy_target_and_missing_root_still_gate_in_a_nested_workspace() {
     commit(repo.path(), "remove");
     write(
         &cwd,
-        "openctx.toml",
+        ".openctx/config.toml",
         "schema=1\n[[bundles]]\nalias='local'\nroot='knowledge'\n[[policies]]\nid='delivery'\npaths=['src/**']\nrequire=['local:missing','local:retry']\n",
     );
     review(&cwd, "retry", "workspace", &anchor, "");
