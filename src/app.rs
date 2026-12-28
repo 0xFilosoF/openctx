@@ -139,6 +139,7 @@ impl Workspace {
         let errors = counts("error");
         let warnings = counts("warning");
         let mut report = json!({"schema":"check.v1","snapshot_id":index.snapshot,"files_checked":index.markdown_files.len(),
+            "path_mapped":index.docs.iter().filter(|d| !d.patterns.is_empty()).count(),
             "okf_version":profile().version,"bundles":index.bundles,"as_of":utc(req.as_of),
             "counts":{"errors":errors,"warnings":warnings,"info":counts("info"),"concepts":index.docs.len()},"findings":findings});
         if req.comparison.is_some() {

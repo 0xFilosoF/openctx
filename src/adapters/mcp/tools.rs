@@ -12,12 +12,14 @@ pub(super) const MAX_RESULT: usize = 256 << 10;
 const MAX_INPUTS: usize = 128;
 const MAX_HITS: usize = 50;
 
-pub(super) const INSTRUCTIONS: &str = "Before your first implementation, review or delegation in a new scope, call `openctx_pack` with the task and known paths. Reuse the result while the scope and snapshot stay current. Fetch the complete rule when a relevant excerpt is incomplete. If required evidence is unavailable, pause the affected action and report the missing rule.";
+pub(super) const INSTRUCTIONS: &str = r#"Before implementation, review or delegation call openctx_pack, for example {"task":"change retries","paths":["src/send.rs"]}. If files are unknown, send task alone. Repeat with exact workspace-relative file paths before editing, including shell writes. Directories do not cover their children. Reuse only within the same scope and snapshot. Read excerpts in full. Resolve errors before proceeding. Pause the affected action if required evidence is unavailable."#;
 
 /// Each tool has one strict, bounded input schema. The CLI resolver checks the
 /// remaining semantics (e.g. paths, qualified names and incompatible budgets).
 pub(super) fn list() -> Vec<Tool> {
-    let paths = json!({"type":"array","maxItems":MAX_INPUTS,"items":{"type":"string"}});
+    let paths = json!({"type":"array","maxItems":MAX_INPUTS,
+        "description":"Exact files relative to the workspace, e.g. src/send.rs. Omit unknown files. Directories and globs do not expand.",
+        "items":{"type":"string","minLength":1}});
     let snapshot = json!({"type":"string","pattern":"^[a-f0-9]{64}$"});
     let task = json!({"type":"string","maxLength":TASK_LIMIT});
     let role = json!({"type":"string","pattern":"^[a-z][a-z0-9-]{0,31}$"});
@@ -34,7 +36,7 @@ pub(super) fn list() -> Vec<Tool> {
     let definitions = [
         (
             "openctx_pack",
-            "Select complete required rules and optional cited evidence for a task or changed paths.",
+            r#"Select required rules and cited evidence. Use {"task":"change retries","paths":["src/send.rs"]}. Recheck with actual file paths before editing."#,
             pack,
             vec![],
         ),
@@ -79,7 +81,20 @@ pub(super) enum Operation {
 
 /// Check the advertised keys before projecting them into the common request.
 pub(super) fn decode(tool: &Tool, mut args: JsonObject) -> Result<(Operation, Request)> {
-    let invalid = || Error::usage("Use the documented tool arguments and bounds.");
+    let invalid = || {
+        Error::usage(if tool.name == "openctx_pack" {
+            r#"Use {"task":"change retries","paths":["src/send.rs"]}. Omit unknown paths and check the tool bounds."#
+        } else {
+            "Use the documented tool arguments and bounds."
+        })
+    };
+    if tool.name == "openctx_pack"
+        && (args.contains_key("known_paths") || args.contains_key("query"))
+    {
+        return Err(Error::usage(
+            r#"Use task instead of query and paths instead of known_paths. Example {"task":"change retries","paths":["src/send.rs"]}."#,
+        ));
+    }
     if args
         .iter()
         .any(|(key, value)| tool.input_schema["properties"].get(key).is_none() || value.is_null())
@@ -120,6 +135,11 @@ pub(super) fn decode(tool: &Tool, mut args: JsonObject) -> Result<(Operation, Re
         || request.budget.is_some_and(|n| n > 65536)
     {
         return Err(invalid());
+    }
+    if request.paths.iter().any(|p| code_path(p).is_err()) {
+        return Err(Error::usage(
+            "Supply a workspace-relative file such as src/send.rs. Omit paths if unknown and retry with files before editing.",
+        ));
     }
     if request.budget.is_some() {
         request.tokenizer = Some("cl100k_base".into());
