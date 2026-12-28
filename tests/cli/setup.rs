@@ -611,3 +611,193 @@ fn status_checks_path_without_running_another_executable() {
         assert!(!cwd.join("executed").exists());
     }
 }
+
+#[test]
+fn scoped_init_adds_missing_evidence_and_preserves_every_existing_file() {
+    use super::git::{commit, git};
+    if std::process::Command::new("git")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        return;
+    }
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    git(cwd, &["init", "-q"]);
+    // The global selection is full of decisions unrelated to the requested file.
+    for n in 0..15 {
+        write(cwd, &format!("docs/adr/{n}.md"), "Unrelated");
+    }
+    write(
+        cwd,
+        "tests/test_other.py",
+        "def test_something_else(): pass",
+    );
+    commit(cwd, "initial");
+    write(cwd, "src/pay.py", "secret = 'never copy this'");
+    write(cwd, "tests/test_pay.py", "def test_keeps_id(): pass");
+    commit(cwd, "pair");
+    let global = ok(cwd, &["init"]);
+    assert_eq!(global["drafts"], 12);
+    assert_eq!(global["eligible_rules"], 0);
+    assert!(
+        global["next_action"]
+            .as_str()
+            .unwrap()
+            .contains(global["collection"]["selected"][0]["id"].as_str().unwrap())
+    );
+    assert_eq!(
+        ok(cwd, &["pack", "--path", "src/pay.py", "--allow-drafts"])["outcome"],
+        "empty"
+    );
+    let preview = ok(
+        cwd,
+        &[
+            "init",
+            "--path",
+            "./src\\pay.py",
+            "--path",
+            "src/pay.py",
+            "--dry-run",
+        ],
+    );
+    assert_eq!(preview["changed"], false);
+    assert_eq!(preview["collection"]["paths"], json!(["src/pay.py"]));
+    assert_eq!(preview["collection"]["added"], 2);
+    assert_eq!(preview["collection"]["candidates"], 2);
+    assert_eq!(
+        preview["collection"]["selected"][1]["source"],
+        "tests/test_pay.py"
+    );
+    assert_eq!(ok(cwd, &["status"])["drafts"], 12);
+    let args = ["init", "--path", "src/pay.py"];
+    let result = ok(&cwd.join("src"), &args);
+    assert_eq!(result["changed"], true);
+    assert_eq!(result["drafts"], 14);
+    assert_eq!(result["files"], preview["files"]);
+    assert_eq!(ok(cwd, &args)["changed"], false);
+    let ordinary = ["pack", "--path", "src/pay.py"];
+    assert_eq!(ok(cwd, &ordinary)["outcome"], "empty");
+    let review = ok(cwd, &["pack", "--allow-drafts", "--path", "src/pay.py"]);
+    assert_eq!(ids(&review).len(), 2);
+    assert!(review.to_string().contains("test_keeps_id"));
+    assert!(!review.to_string().contains("never copy this"));
+
+    // Approval is separate and can change the matching file. A later collection
+    // must not overwrite it or relabel that older decision as new evidence.
+    let id = result["collection"]["selected"][1]["id"].as_str().unwrap();
+    rule(
+        cwd,
+        id.strip_prefix("local:").unwrap(),
+        "x-openctx-paths: [src/pay.py]\n",
+        "Keep the original event ID.",
+    );
+    assert!(result["next_action"].as_str().unwrap().contains(id));
+    let rerun = ok(cwd, &args);
+    assert_eq!(rerun["changed"], false);
+    assert_eq!(rerun["eligible_rules"], 1);
+    assert_eq!(rerun["drafts"], 13);
+    assert_eq!(rerun["collection"]["preserved"][0]["id"], id);
+    assert_eq!(ids(&ok(cwd, &ordinary)), [id]);
+    assert_eq!(ok(cwd, &["get", id])["body"], "Keep the original event ID.");
+    assert!(ok(cwd, &["init"])["collection"].is_null());
+}
+
+#[test]
+fn scoped_init_checks_paths_and_limits_before_writing() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    response(cwd, &["init", "--path", "src/a.rs"], 3);
+    response(cwd, &["init", "--empty", "--path", "src/a.rs"], 2);
+    response(cwd, &["init", "--path", "../secret"], 2);
+    assert!(!cwd.join(".openctx").exists());
+    use super::git::{commit, git};
+    if std::process::Command::new("git")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        return;
+    }
+    git(cwd, &["init", "-q"]);
+    write(cwd, "src/a.rs", "fn main() {}");
+    write(cwd, "tests/a.rs", "#[test]\nfn retry() {}");
+    commit(cwd, "seed");
+    write(cwd, "tests/new.rs", "untracked");
+    for invalid in ["tests", "tests/new.rs", "*.rs", "absent.rs"] {
+        response(cwd, &["init", "--path", "src/a.rs", "--path", invalid], 2);
+    }
+    assert!(!cwd.join(".openctx").exists());
+    let args = ["init", "--root", "rules", "--path", "src/a.rs"];
+    let cfg = "schema=1\n[[bundles]]\nalias='team'\nroot='rules'\n";
+    write(cwd, "rules/decision.md", "---\ntype: Rule\n---\nOriginal");
+    write(cwd, "openctx.toml", cfg);
+    response(cwd, &["init", "--path", "src/a.rs"], 2);
+    write(
+        cwd,
+        "openctx.toml",
+        &format!("{cfg}[selection]\nallow_drafts=true\n"),
+    );
+    response(cwd, &args, 2);
+    write(
+        cwd,
+        "openctx.toml",
+        &format!("{cfg}[limits]\nmax_files=2\n"),
+    );
+    assert_eq!(response(cwd, &args, 5)["code"], "LIMIT_EXCEEDED");
+    assert!(!cwd.join("rules/review").exists());
+    write(cwd, "openctx.toml", cfg);
+    let result = ok(cwd, &args);
+    assert_eq!(result["collection"]["added"], 2);
+    assert_eq!(result["eligible_rules"], 1);
+    assert!(
+        result["next_action"]
+            .as_str()
+            .unwrap()
+            .contains("--require team:review/")
+    );
+    assert_eq!(contents(cwd, "openctx.toml"), cfg);
+    assert_eq!(ok(cwd, &["get", "team:decision"])["body"], "Original");
+}
+
+#[test]
+fn scoped_init_prioritizes_direct_and_narrow_changes_over_busy_tests() {
+    use super::git::{commit, git};
+    if std::process::Command::new("git")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        return;
+    }
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    git(cwd, &["init", "-q"]);
+    write(cwd, "src/worker.rs", "fn run() {}");
+    for n in 0..15 {
+        write(
+            cwd,
+            &format!("tests/common{n}.rs"),
+            "#[test]\nfn smoke() {}",
+        );
+    }
+    commit(cwd, "broad change");
+    write(cwd, "src/worker.rs", "fn run() { return; }");
+    write(cwd, "tests/worker.rs", "#[test]\nfn correct() {}");
+    write(cwd, "tests/another.rs", "#[test]\nfn unrelated() {}");
+    commit(cwd, "focused change");
+    write(cwd, "tests/common0.rs", "#[test]\nfn changed() {}");
+    commit(cwd, "unrelated change");
+    let created = ok(cwd, &["init", "--path", "src/worker.rs"]);
+    let selected = created["collection"]["selected"].as_array().unwrap();
+    assert_eq!(selected.len(), 12);
+    assert_eq!(selected[0]["source"], "src/worker.rs");
+    assert_eq!(selected[1]["source"], "tests/worker.rs");
+    let next = ok(cwd, &["init", "--path", "tests/common9.rs"]);
+    assert_eq!(
+        next["collection"]["selected"][0]["source"],
+        "tests/common9.rs"
+    );
+    assert_eq!(next["collection"]["selected"].as_array().unwrap().len(), 1);
+}

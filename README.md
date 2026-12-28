@@ -8,7 +8,7 @@ Give `openctx` a task, changed paths or mandatory rule IDs. It reads local OKF 0
 
 Use Rust 1.94 or newer. Check for an existing executable with `command -v openctx` on Unix or `Get-Command openctx` in PowerShell. Other projects use this name. Check the package owner and use a separate Cargo `--root` to keep installations side by side.
 
-This checkout targets 0.3.0-rc.1. Use `cargo install --path . --locked` for the initialization workflow below and check `openctx version` in the client environment. To install a published release from crates.io, run
+This checkout targets 0.3.0-rc.2. Use `cargo install --path . --locked` for the initialization workflow below and check `openctx version` in the client environment. To install a published release from crates.io, run
 
 ```sh
 cargo install openctx --locked
@@ -99,6 +99,18 @@ glossaries and decisions. Review the sources with `openctx search TERM --all-sta
 Use `openctx init --empty` to skip Git. Existing directories keep their contents.
 For [existing OKF](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#existing-okf),
 try `--bundle DIR` for a one-off read or `openctx init --root DIR` to keep using it in place.
+
+For a large project, choose a tracked file. This also works after the first
+setup. Substitute a real path from your repository.
+
+```sh
+openctx init --path src/delivery/send.rs --dry-run
+openctx init --path src/delivery/send.rs --format json
+```
+
+Follow `next_action` to check the sources and propose one rule and a regression
+test. `drafts` counts material awaiting review. When `eligible_rules` is zero,
+ordinary requests can still be empty. See [scoped collection](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#collect-for-one-module).
 
 Save a reviewed file such as [the retry rule](examples/delivery/knowledge/rules/retry.md)
 at `.openctx/knowledge/rules/retry.md` in a new project, then run

@@ -20,6 +20,18 @@ fn collection(out: &mut String, v: &Value) {
                 report["commits"], report["candidates"], report["shallow"], report["truncated"]
             )
             .unwrap();
+            if let Some(added) = report["added"].as_u64() {
+                writeln!(out, "{added} new drafts · existing files kept").unwrap();
+            }
+            for entry in report["preserved"].as_array().into_iter().flatten() {
+                writeln!(
+                    out,
+                    "  Preserved {} for {} · content differs, check revision",
+                    field(&entry["id"]),
+                    field(&entry["source"])
+                )
+                .unwrap();
+            }
             for entry in report["selected"].as_array().into_iter().flatten() {
                 writeln!(
                     out,
@@ -32,11 +44,7 @@ fn collection(out: &mut String, v: &Value) {
         }
     }
     if let Some(n) = v["drafts"].as_u64().filter(|n| *n > 0) {
-        writeln!(
-            out,
-            "{n} drafts · preview with openctx pack --allow-drafts --require ID"
-        )
-        .unwrap();
+        writeln!(out, "{n} drafts").unwrap();
     }
 }
 
@@ -119,7 +127,13 @@ pub(super) fn report(v: &Value) -> String {
                 "unchanged"
             };
             writeln!(out, "{} · {status}", data("action")).unwrap();
+            if let Some(n) = v["eligible_rules"].as_u64() {
+                writeln!(out, "{n} eligible rules").unwrap();
+            }
             collection(&mut out, v);
+            if let Some(action) = v["next_action"].as_str() {
+                writeln!(out, "{action}").unwrap();
+            }
             for f in v["files"].as_array().into_iter().flatten() {
                 writeln!(
                     out,

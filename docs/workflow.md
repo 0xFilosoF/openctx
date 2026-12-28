@@ -70,7 +70,7 @@ New projects use `.openctx/config.toml` and `.openctx/knowledge/`.
 `knowledge/`, `.okf/knowledge/` or `.openctx/knowledge/` is adopted in place.
 Resolve multiple candidates or a nonstandard OKF index with `--root DIR`.
 `init --root DIR` can create the directory. `add --root DIR` needs an existing
-directory. Explicit roots and previously configured projects skip collection.
+directory. Explicit roots and previously configured projects skip automatic collection.
 `init --empty` and `add codex --empty` skip Git and preserve existing files.
 
 Collection pins local HEAD. The JSON report lists the revision, shallow
@@ -82,6 +82,43 @@ and mark it stable once approved. Remove obsolete draft references during review
 Ordinary requests exclude drafts. Without readable Git history the report can
 show `no_repository` or `unavailable`. A limit error aborts the transaction.
 See [ADR 0016](adr/0016-initial-evidence.md) for collection limits.
+
+### Collect for one module
+
+If the first twelve references omit an important area, name up to twelve
+distinct, tracked files at the workspace root. These examples assume a
+delivery module with its own test. Use the actual paths in your project.
+
+```sh
+openctx init --path src/delivery/send.rs --path tests/send.rs --dry-run
+openctx init --path src/delivery/send.rs --path tests/send.rs --format json
+openctx pack --allow-drafts --path src/delivery/send.rs --format json
+```
+
+`init --path` works on first setup and on an existing store. It adds
+references under `review/`. Exact inputs come first, followed by tests and
+documentation changed together with the named implementation files. Selection
+is bounded. A shared commit gives a lead to investigate. Confirm actual
+behavior in code and tests. Include the test path explicitly if history
+cannot connect it. Missing files, directory names, globs and incompatible
+options fail before writes.
+
+A non-default store requires both `--root DIR` and `--path FILE` to add
+drafts. Plain adoption never writes knowledge. Collection declines to add
+unreviewed references when the host enables ordinary delivery of drafts.
+For an existing store, inspect `collection.added` and `collection.preserved`.
+OpenCtx leaves earlier versions and hand edits intact. Review preserved files
+against HEAD before relying on them. Repeating the same request at the same
+revision has no effect on files.
+
+Use `next_action` to start the review with a specific ID. Check the source
+and subsequent changes, distinguish observations from team decisions, and
+identify an observable regression test. Write a separate Rule draft and run
+`openctx check --strict`. After approval, run ordinary `pack --path FILE`,
+confirm the rule is present in full, then test the implementation.
+`eligible_rules` is the workspace lookup count. It cannot certify coverage
+of a particular file. A null count means the workspace needs diagnosis.
+See [ADR 0017](adr/0017-scoped-collection.md) for limits and rollback.
 
 ### Upgrade from 0.2
 

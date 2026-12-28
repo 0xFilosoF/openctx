@@ -17,6 +17,10 @@
         {
           "additionalProperties": true,
           "properties": {
+            "added": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "candidates": {
               "minimum": 0,
               "type": "integer"
@@ -35,6 +39,32 @@
                   "type": "null"
                 }
               ]
+            },
+            "paths": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "preserved": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source",
+                  "id"
+                ],
+                "type": "object"
+              },
+              "type": "array"
             },
             "reason": {
               "type": "string"
@@ -87,6 +117,17 @@
       "minimum": 0,
       "type": "integer"
     },
+    "eligible_rules": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "files": {
       "items": {
         "additionalProperties": true,
@@ -116,6 +157,9 @@
         "type": "object"
       },
       "type": "array"
+    },
+    "next_action": {
+      "type": "string"
     },
     "planned": {
       "type": "boolean"

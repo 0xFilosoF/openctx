@@ -1,10 +1,11 @@
 # Changelog
 
-## 0.3.0-rc.1 (Unreleased)
+## 0.3.0-rc.2 (Unreleased)
 
 ### Added
 
 - First setup collects review drafts from local Git. Preview with `init --dry-run` or skip collection with `init --empty` and `add AGENT --empty`.
+- `init --path FILE` adds missing references for a specific module, including in an initialized project. Setup distinguishes eligible knowledge from draft evidence and suggests a review task.
 - New workspaces use `.openctx/config.toml` and `.openctx/knowledge/`. Legacy configurations and existing OKF bundles stay in place.
 - Use the literal source_path of imported code_file concepts as optional file evidence. Check reports the number of concepts with path hints.
 - MCP examples show valid file arguments and give targeted corrections for common pack mistakes.
