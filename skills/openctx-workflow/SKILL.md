@@ -35,6 +35,10 @@ GLOSSARY-MAP.md and relevant docs/adr decisions when the task needs them.
    For each required rule, identify a concrete input, the expected behavior
    and an independent check. Include an edge case where a plausible change
    could break that behavior. Preserve the original acceptance tests too.
+   When extending existing behavior, test the default case with the new
+   feature enabled on its own. Check an explicit override and an interaction
+   with the existing feature. Derive expected results from the task and
+   the evidence before checking the implementation.
 4. For independent work, give each worker the goal, scope, tests, code revision,
    common rule IDs and a role-specific packet. Use --require for each common
    rule, validate delivery before dispatch and reuse --expect-snapshot and --as-of. Respect host permissions.

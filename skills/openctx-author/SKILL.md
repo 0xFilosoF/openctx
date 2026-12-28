@@ -42,6 +42,10 @@ which behavior to protect. Never invent examples inside a real bundle.
 3. State only what a source supports and list it in sources. Separate observed
    behavior from a new team decision. Give a test input, expected result and
    an edge case the implementation must handle. Ask when a fact is unknown.
+   For a claim about a change, compare the affected lines with the parent
+   revision and today's code. Distinguish behavior that already existed
+   from the part the commit changed. If history is incomplete, describe
+   only the current behavior that you can demonstrate.
    Never add a verified entry for your own text. Record a human: entry only
    when that person confirmed the content and gave you the identifier to use.
 4. Keep a rule short enough to arrive whole. Split unrelated obligations into files.
