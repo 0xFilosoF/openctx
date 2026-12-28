@@ -72,7 +72,7 @@ remain supported. Keep just one configuration.
    The MCP tools read evidence. Writers edit Markdown through the host.
    Use the [authoring guide](../skills/openctx-author/SKILL.md) and review
    with `openctx pack --allow-drafts --require ID`. Check the cited test and
-   history, including later changes. Update an existing rule when possible.
+   history. Compare a change with its parent and check later revisions. Update an existing rule when possible.
 3. **Review and scope.** The owner approves the text, sets `status: stable`
    and records genuine confirmation if required. Stable alone does not grant
    human review. Review metadata is a claim supplied by the bundle. Protect
@@ -130,12 +130,26 @@ where no rule applies. Freeze acceptance tests before examining patches.
 | Work | All attempts, retries, elapsed time, review minutes and maintenance of rules |
 | Cost per accepted change | All model charges plus authoring, review and rework costs divided by accepted changes over the same period |
 
-Count cached input, uncached input and output at their respective prices.
+Start with the fraction of changes accepted on the first attempt. Report
+two outcomes for each client. Did the patch meet the original request?
+Did it also preserve every applicable team decision? Check both against
+frozen tests. A rule can fix a rare failure while the change breaks a
+default case. Extra correct evidence does not lower either score.
+
+For example, consider a team that exports a report for CI. The team
+requires the file even when console output is disabled. Compare patches
+with and without that decision. Check the actual file and exit code with
+the console disabled, then repeat with default settings, an explicit
+filter and a failing job. Identify rules delivered but ignored separately
+from rules that never reached the agent. If both tools deliver the same
+decision and both patches pass, record a tie.
+
+If cost matters, count cached input, uncached input and output at their respective prices.
 Track the whole session separately from packet bytes. A smaller response
 can still trigger more exploration. Replace a stronger model only after the
-faster model clears the same independent checks. Expand when fewer recurring
-failures or less review work cover the operating cost. If docs do as well
-at lower cost and no delivery check is needed, keep the docs.
+faster model clears the same independent checks. Expand when you can reproduce a
+quality gain on more tasks or when a required delivery check justifies
+the setup. If docs do as well and no delivery check is needed, keep the docs.
 
 See [retrieval evaluation](evaluation.md) for controlled measurements and
 [agent trials](trials.md) for the distinction between delivery and use.
