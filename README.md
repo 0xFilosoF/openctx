@@ -1,10 +1,32 @@
 # openctx
 
-Task-scoped context selection for OKF bundles in Rust
+**Give a coding agent the project decisions that apply to the files it is
+changing.** Keep definitions in your glossary and the reasoning in your
+architecture decision records (ADRs). OpenCtx lets you make a decision
+and its prerequisites mandatory for a path, then check their delivery
+before the agent edits code.
 
-Give `openctx` a task, changed paths or mandatory rule IDs. It reads local OKF 0.3 Markdown bundles, applies trust and freshness policy, and returns cited evidence that fits a byte or token limit. A coordinator can reproduce the same knowledge snapshot in another session.
+Suppose Claude Code is changing a delivery worker. The glossary explains
+what an event is. One ADR says to reuse its ID on retries. Another says to
+persist that ID before the first send. A worker can pass a retry test and
+still duplicate an event after a restart if the second decision is missed.
 
-[When to use OpenCtx](https://github.com/0xFilosoF/openctx/blob/main/docs/business-use.md) explains how it works with a glossary and session search, demonstrates a missing prerequisite and shows how to test whether agents deliver better changes on their first attempt.
+| Change | What to require | What to test in the implementation |
+| --- | --- | --- |
+| Retry a delivery | Event identity and persistence order | Restart after a timeout and check the same ID is used. |
+| Export test durations for CI | File output and filtering rules | Disable the terminal and check the exact rows in the file. |
+| Delete closed tickets | Retention windows and legal holds | An expired ticket on hold must survive cleanup. |
+
+OpenCtx reads local OKF 0.3 Markdown. A matched policy returns all required
+texts with citations or fails without a packet if a prerequisite is missing,
+expired or below the review threshold. The host must check the intended
+policy matched. Tests still decide whether the code works.
+
+Use a glossary and linked ADRs alone when agents reliably find and apply
+the decisions. In a small pytest CSV experiment, linked docs and OpenCtx
+each yielded two accepted patches out of three. The reason to add OpenCtx
+is a repeatable check for missing decisions across files and sessions.
+[Try the delivery check and see the evidence](https://github.com/0xFilosoF/openctx/blob/main/docs/business-use.md).
 
 ## Install
 
@@ -19,28 +41,34 @@ openctx version --format json
 
 To build from a checkout, use `cargo install --path . --locked`. Append `--features tokenizer` to either install command for offline `cl100k_base` token budgets. For optional offline multilingual discovery, use `--features semantic` and [provision the pinned local profile](https://github.com/0xFilosoF/openctx/blob/main/docs/semantic.md). Installation writes the Cargo executable only.
 
-### Connect your project
+### Connect Claude Code
 
-From a trusted checkout, run one command.
+From a trusted project checkout, preview the changes, then connect Claude Code.
 
 ```sh
-openctx add codex
+openctx add claude --dry-run
+openctx add claude
+openctx status --format json
 ```
 
-Choose `claude`, `opencode` or `pi` for another client. Review project settings
+For other clients use `codex`, `opencode` or `pi`. Review project settings
 and approve them in the client. Preview with `--dry-run`, use `--no-mcp` for
 CLI delivery or `--no-hooks` to skip edit hooks. On first setup, use
 `--root "existing directory"` to select an existing bundle. Otherwise
 openctx keeps the nearest workspace, adopts an unambiguous existing
 bundle or creates `.openctx/config.toml` and `.openctx/knowledge/`.
 On first setup it can collect review drafts from local Git. Use
-`openctx add codex --empty` to skip collection. Global settings stay intact.
+`openctx add claude --empty` to skip collection. Global settings stay intact.
 
-```sh
-openctx status --format json
-openctx add claude --dry-run
-openctx remove claude --dry-run
-```
+Review `.mcp.json`, `.claude/settings.json` and `.claude/skills/`. In a new
+Claude Code session try this request, replacing the path with a real file.
+
+> Before editing `src/delivery/send.rs`, call `openctx_pack` with the task
+> and exact path. List each required decision and a test that could catch
+> a violation. If a required decision is unavailable, stop and tell me why.
+
+A fresh collection contains draft references. Review them before expecting
+rules in a normal packet. Preview removal with `openctx remove claude --dry-run`.
 
 [Setup and removal](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#project-setup)
 preserve hand edits, shared Skills and every knowledge file.
@@ -52,10 +80,10 @@ Thanks to [Hugging Face Funes](https://github.com/huggingface/funes) for the one
 Two Skills teach an agent to use the CLI. `openctx-workflow` finds and applies rules. `openctx-author` writes, retires and validates them. Both work through the `openctx` executable and need no Python.
 
 ```sh
-openctx skill install --target agents
+openctx skill install --target claude
 ```
 
-Use `--target claude` for Claude Code. To install with Node.js instead, run `npx skills add 0xFilosoF/openctx --skill '*' --copy` in your project. See [agent selection](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#installing-agent-skills).
+Use `--target agents` for shared project Skills. To install with Node.js instead, run `npx skills add 0xFilosoF/openctx --skill '*' --copy` in your project. See [agent selection](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#installing-agent-skills).
 
 ## First local run
 

@@ -13,7 +13,7 @@ a file scope and a regression test. Keep ordinary documentation for the rest.
 
 | Question | Start with | What still needs work |
 | --- | --- | --- |
-| How do I work in this checkout? | A short `AGENTS.md` with commands and pointers | Check that the selected client reads it. |
+| How do I work in this checkout? | A short `CLAUDE.md` or `AGENTS.md` with commands and pointers | Check that the selected client reads it. |
 | What does this term mean? Why did we decide this? | A glossary and linked architecture decision records, as in [Matt Pocock's skills](https://github.com/mattpocock/skills) | Maintain definitions, rationale and exceptions. |
 | Where did someone discuss this incident? | [Funes recall and get](https://github.com/huggingface/funes/blob/v1.15.0/docs/recall.md) over authorized session history | Check whether the recovered advice is still correct and safe to share. |
 | Which decisions must accompany an edit to this file? | OpenCtx workspace path policies and required dependencies | Supply the real paths and make the caller handle refusals. |
@@ -23,6 +23,70 @@ These tools can share a workflow. A conversation suggests a fix, an ADR
 records the decision and an OKF rule cites its source. A glossary may be all
 a small team needs. A custom document checker can provide similar controls.
 Compare the cost of maintaining it with the cost of adding OpenCtx.
+
+## Keep existing decisions in place
+
+Start with the ADR that already explains the incident. A folder of plain
+Markdown needs some preparation. OpenCtx skips files without a nonempty
+`type` in YAML frontmatter. Preserve the existing text. For example, add
+the following header to `docs/adr/retry.md` after review, and give
+`docs/adr/identity.md` its own `type: Decision` and `status: stable`.
+
+```yaml
+---
+type: Decision
+status: stable
+x-openctx-requires: ["/identity.md"]
+---
+```
+
+Run `openctx --bundle docs/adr check --format json`. Review skipped files
+and confirm that both decisions are recognized. On a new workspace run
+`openctx init --root docs/adr` and append this to `.openctx/config.toml`.
+For an existing workspace add a bundle with a unique alias and adjust the
+qualified ID below to use it.
+
+```toml
+[[policies]]
+id = "outbound"
+paths = ["src/outbound/**"]
+require = ["local:retry"]
+```
+
+```sh
+openctx add claude --dry-run
+openctx add claude
+openctx pack --path src/outbound/send.py --format json --explain
+```
+
+Check `requirements.matches.outbound` and the full texts of `local:retry`
+and `local:identity`. Both should be required, even if neither has a path
+hint. This example uses the default trust level. A stricter workspace
+requires real review metadata. If you cannot change the ADRs, keep a short
+reviewed rule in a separate bundle and cite the source. Review that rule
+when the decision changes. A link alone cannot guarantee synchronization.
+
+## What the pytest experiment showed
+
+On pytest 8.4.2 (commit `bfae4224`) the task was to export phase durations
+to CSV. An experimental team decision required the file even with
+`--no-summary` or `-p no:terminal`. The ADR and OKF rule had identical
+bodies. The short task omitted both modes. We scored the first submitted
+patch against 12 ordinary behaviors, two team checks, selected upstream
+tests, new tests that failed on the old code and a documentation check.
+
+| Input | Both team checks | Full acceptance |
+| --- | ---: | ---: |
+| Short project instructions | 1/3 | 1/3 |
+| Glossary and linked ADR | 3/3 | 2/3 |
+| OpenCtx with a prepared rule | 3/3 | 2/3 |
+
+These are the final rc.2 pilot results on one feature, with two Luna runs
+and one Astra run per input in isolated Codex CLI worktrees. No Claude Code
+model was measured here. An earlier pilot gave OpenCtx 3/3 and the ADR 1/3.
+That advantage did not repeat. A solution can honor both special modes and
+still ignore a duration threshold. Track first-pass acceptance separately
+from delivery. Repeat on your own tasks before changing the team workflow.
 
 ## Check the difference in a minute
 
@@ -90,7 +154,7 @@ min_trust = "human-reviewed"
 
 4. **Deliver before editing.** Let the host build a packet from the planned
    paths. For a known scope this also works with a model that has no tools.
-   For discovery, `openctx add codex` can make local lookups available.
+   For discovery, `openctx add claude` can make local lookups available.
    A client may skip a lookup. Do not rely on voluntary use for mandatory work.
 
 ```sh
