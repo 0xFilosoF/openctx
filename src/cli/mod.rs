@@ -17,7 +17,7 @@ use {
         skill,
     },
     args::*,
-    clap::{CommandFactory, Parser},
+    clap::{ColorChoice, CommandFactory, FromArgMatches},
     std::{
         ffi::OsString,
         io::{self, Write},
@@ -84,6 +84,14 @@ fn pack_args(args: Pack, cwd: &Path, report_json: &mut bool) -> Result<Request> 
     }
     r.expect_snapshot = args.expect_snapshot.or(r.expect_snapshot);
     r.max_items = args.max_items.or(r.max_items);
+    // A unit switch replaces the other budget inherited from the file.
+    // Keep an inherited token profile when just changing the token count.
+    if args.max_bytes.is_some() {
+        r.budget = None;
+        r.tokenizer = None;
+    } else if args.budget.is_some() || args.tokenizer.is_some() {
+        r.max_bytes = None;
+    }
     r.max_bytes = args.max_bytes.or(r.max_bytes);
     r.link_depth = args.link_depth.or(r.link_depth);
     r.budget = args.budget.or(r.budget);
@@ -170,10 +178,13 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
             let file = if cli.bundle.is_some() {
                 None
             } else {
-                Some(
-                    cli.config
-                        .map_or_else(|| p.root.join("openctx.toml"), |path| cwd.join(path)),
-                )
+                Some(match cli.config {
+                    Some(path) => cwd.join(path),
+                    None => p.root.join(
+                        fs::config_name(&p.root)?
+                            .ok_or_else(|| Error::config("Workspace configuration changed."))?,
+                    ),
+                })
             };
             let at = cli
                 .as_of
@@ -195,6 +206,7 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
         Action::Add {
             agent,
             root,
+            empty,
             no_mcp,
             no_hooks,
             dry_run,
@@ -203,6 +215,7 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
             Operation::Add {
                 agent,
                 root,
+                empty,
                 no_mcp,
                 no_hooks,
             },
@@ -216,7 +229,11 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
             return Ok(Output::new(json_line(&setup::hook::handle(agent, cwd))));
         }
         Action::Status => setup::run(&cwd, Operation::Status, false, now)?,
-        Action::Init { root, dry_run } => fs::init(&cwd, &root, dry_run)?,
+        Action::Init {
+            root,
+            empty,
+            dry_run,
+        } => setup::init(&cwd, root.as_deref(), empty, dry_run)?,
         Action::Skill { action } => match action {
             Skill::Print { skill } => {
                 if json {
@@ -255,6 +272,11 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
         Action::Index {
             action: IndexCommand::Build { model_dir },
         } => {
+            if cli.as_of.is_some() {
+                return Err(Error::usage(
+                    "Index build has no evaluation clock. Omit --as-of.",
+                ));
+            }
             if !model_dir.is_absolute() {
                 return Err(Error::usage(
                     "Use an absolute --model-dir outside the project.",
@@ -414,7 +436,19 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
         || args
             .windows(2)
             .any(|p| p[0] == "--format" && p[1] == "json");
-    let cli = match Cli::try_parse_from(args) {
+    // Help and parse errors can be emitted before a Cli exists.
+    let mut command = command();
+    if args
+        .iter()
+        .take_while(|a| *a != "--")
+        .any(|a| a == "--no-color")
+    {
+        command = command.color(ColorChoice::Never);
+    }
+    let parsed = command
+        .try_get_matches_from(args)
+        .and_then(|mut matches| Cli::from_arg_matches_mut(&mut matches));
+    let cli = match parsed {
         Ok(cli) => cli,
         Err(e) if !e.use_stderr() => {
             let _ = e.print();

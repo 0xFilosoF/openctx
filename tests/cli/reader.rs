@@ -207,3 +207,65 @@ fn yaml_expansion_limits_are_hard_errors() {
         );
     }
 }
+
+#[test]
+fn existing_okf_source_paths_are_literal_optional_hints() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    let original = "---\ntype: code_file\nresource: code://repo/src/a[0].rs\nsource_path: 'src/a[0].rs'\nx-vendor: retained\n---\nJournal retries.\n";
+    write(cwd, ".okf/knowledge/page.md", original);
+    let lookup = |path: &str| {
+        ok(
+            cwd,
+            &[
+                "--bundle",
+                ".okf/knowledge",
+                "pack",
+                "--path",
+                path,
+                "--explain",
+            ],
+        )
+    };
+    let found = lookup("src/a[0].rs");
+    assert_eq!(ids(&found), ["local:page"]);
+    assert_eq!(found["items"][0]["required"], false);
+    assert_eq!(
+        found["items"][0]["explain"]["patterns"],
+        json!(["src/a[0].rs"])
+    );
+    assert_eq!(lookup("src/a0.rs")["outcome"], "empty");
+    let adopted = ok(cwd, &["add", "codex", "--root", ".okf/knowledge"]);
+    assert_eq!(adopted["verified_id"], "local:page");
+    assert_eq!(ok(cwd, &["check", "--strict"])["path_mapped"], 1);
+    assert_eq!(
+        ok(cwd, &["impact", "--path", "src/a[0].rs"])["direct"][0]["id"],
+        "local:page"
+    );
+    assert_eq!(
+        fs::read_to_string(cwd.join(".okf/knowledge/page.md")).unwrap(),
+        original
+    );
+    for fields in [
+        "x-openctx-paths: [other/**]",
+        "status: draft",
+        "status: deprecated",
+    ] {
+        write(
+            cwd,
+            ".okf/knowledge/page.md",
+            &original.replace("x-vendor: retained", fields),
+        );
+        assert_eq!(lookup("src/a[0].rs")["outcome"], "empty");
+    }
+    write(
+        cwd,
+        ".okf/knowledge/page.md",
+        "---\ntype: Term\nsource_path: src/a.rs\n---\nJournal retries.",
+    );
+    assert_eq!(lookup("src/a.rs")["outcome"], "empty");
+    assert_eq!(
+        ids(&ok(cwd, &["pack", "--task", "journal"])),
+        ["local:page"]
+    );
+}

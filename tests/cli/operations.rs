@@ -11,7 +11,7 @@ fn init_skill_dry_run_and_replacement() {
     assert_eq!(ok(cwd, &["init"])["changed"], true);
     rule(cwd, "test", "", "Content");
     assert_eq!(ok(cwd, &["init"])["changed"], false);
-    assert!(cwd.join("knowledge/test.md").is_file());
+    assert!(cwd.join(".openctx/knowledge/test.md").is_file());
     response(cwd, &["init", "--root", "different"], 7);
     assert!(!cwd.join("different").exists());
     let workflow = include_str!("../../skills/openctx-workflow/SKILL.md");
@@ -252,4 +252,78 @@ fn evaluation_distinguishes_an_excerpt_from_delivery_and_application() {
         blocked["details"]["gate"]["failures"],
         json!(["mandatory_full_coverage"])
     );
+}
+
+#[test]
+fn explicit_budgets_switch_units_and_invalid_flag_combinations_fail() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(cwd, "topic", "", "Topic.");
+    write(
+        cwd,
+        "tokens.json",
+        r#"{"schema":"request.v1","task":"Topic","budget":2048,"tokenizer":"cl100k_base"}"#,
+    );
+    let bytes = ok(
+        cwd,
+        &["pack", "--request", "tokens.json", "--max-bytes", "4096"],
+    );
+    assert_eq!(bytes["budget"]["unit"], "bytes");
+    assert_eq!(bytes["budget"]["limit"], 4096);
+    let args = [
+        "pack",
+        "--request",
+        "request.v1.json",
+        "--budget",
+        "4096",
+        "--tokenizer",
+        "cl100k_base",
+    ];
+    #[cfg(feature = "tokenizer")]
+    assert_eq!(ok(&delivery(), &args)["budget"]["unit"], "tokens");
+    #[cfg(not(feature = "tokenizer"))]
+    assert_eq!(
+        response(&delivery(), &args, 2)["code"],
+        "TOKENIZER_UNAVAILABLE"
+    );
+    for flags in [
+        &[
+            "pack",
+            "--task",
+            "Topic",
+            "--budget",
+            "2048",
+            "--max-bytes",
+            "4096",
+        ][..],
+        &[
+            "pack",
+            "--task",
+            "Topic",
+            "--tokenizer",
+            "cl100k_base",
+            "--max-bytes",
+            "4096",
+        ],
+        &["pack", "--task", "Topic", "--task-file", "-"],
+        &["pack", "--request", "-", "--task-file", "-"],
+        &["index", "build", "--model-dir", ".", "--as-of", CLOCK],
+        &["impact", "--head", "HEAD"],
+        &[
+            "eval",
+            "--cases",
+            "cases.jsonl",
+            "--strategy",
+            "full",
+            "--compare",
+        ],
+        &["wiki", "plan", "--page", "topic"],
+        &["--config", "openctx.toml", "--bundle", "knowledge", "check"],
+    ] {
+        assert_eq!(response(cwd, flags, 2)["code"], "USAGE");
+    }
+    let help = run(cwd, &["pack", "--no-color", "--help"])
+        .assert()
+        .success();
+    assert!(!help.get_output().stdout.contains(&0x1b));
 }

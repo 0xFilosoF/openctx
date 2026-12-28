@@ -15,11 +15,16 @@ fn empty_connected_and_repeatable_setup() {
     assert_eq!(fs::read_dir(cwd).unwrap().count(), 0);
     let response = run(cwd, &["add", "codex"]).assert().success();
     let text = std::str::from_utf8(&response.get_output().stdout).unwrap();
-    assert!(text.contains("Connected · no project rules yet"));
+    assert!(text.contains("Configured · no project rules yet"));
     assert!(
         text.contains("status: draft") && text.contains("test") && text.contains("source lines")
     );
-    assert_eq!(fs::read_dir(cwd.join("knowledge")).unwrap().count(), 0);
+    assert_eq!(
+        fs::read_dir(cwd.join(".openctx/knowledge"))
+            .unwrap()
+            .count(),
+        0
+    );
     let v = ok(cwd, &["add", "codex"]);
     assert_eq!(v["changed"], false);
     assert_eq!(v["changes"], json!({}));
@@ -36,7 +41,9 @@ fn empty_connected_and_repeatable_setup() {
     assert_eq!(ok(cwd, &["remove", "codex", "--dry-run"])["planned"], true);
     assert_eq!(status, ok(cwd, &["status"]));
     ok(cwd, &["remove", "codex"]);
-    assert!(cwd.join("openctx.toml").is_file() && cwd.join("knowledge/z.md").is_file());
+    assert!(
+        cwd.join(".openctx/config.toml").is_file() && cwd.join(".openctx/knowledge/z.md").is_file()
+    );
     for path in [
         ".openctx/clients.json",
         ".codex/config.toml",
@@ -77,11 +84,11 @@ fn respects_nested_projects_boundaries_spaces_and_ambiguous_roots() {
     assert!(!root.join(".mcp.json").exists());
     assert!(!outer.join(".claude").exists());
     response(&deep, &["add", "codex", "--root", "one"], 2);
-    let config = contents(&root, "openctx.toml").replace("local", "team");
-    write(&root, "openctx.toml", &config);
+    let config = contents(&root, ".openctx/config.toml").replace("local", "team");
+    write(&root, ".openctx/config.toml", &config);
     let again = ok(&deep, &["add", "codex"]);
     assert_eq!(again["verified_id"], "team:retry");
-    assert_eq!(contents(&root, "openctx.toml"), config);
+    assert_eq!(contents(&root, ".openctx/config.toml"), config);
     fs::create_dir(deep.join("rules")).unwrap();
     write(
         &deep,
@@ -105,7 +112,7 @@ fn conflicts_abort_before_the_first_write_and_hand_edits_survive() {
     response(cwd, &["add", "codex"], 7);
     assert!(!cwd.join("openctx.toml").exists());
     assert!(!cwd.join(".agents/skills/openctx-author").exists());
-    assert!(!cwd.join("knowledge").exists());
+    assert!(!cwd.join(".openctx").exists());
     fs::remove_file(cwd.join(skill)).unwrap();
     write(
         cwd,
@@ -427,5 +434,180 @@ fn replacing_existing_client_settings_keeps_private_access_bits() {
             );
         }
         assert_eq!(contents(cwd, path), text);
+    }
+}
+
+#[test]
+fn first_setup_collects_committed_sources_and_keeps_drafts_out_of_delivery() {
+    use super::git::{commit, git};
+    if std::process::Command::new("git")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        return;
+    }
+    let base = tempdir().unwrap();
+    let repo = base.path().join("repo");
+    fs::create_dir(&repo).unwrap();
+    git(&repo, &["init", "-q"]);
+    write(&repo, "GLOSSARY.md", "A private definition.");
+    write(&repo, "docs/adr/001.md", "A decision.");
+    write(&repo, "src/pay.py", "def pay(): pass");
+    write(
+        &repo,
+        "tests/test_pay.py",
+        "def test_order():\n    assert True\n",
+    );
+    commit(&repo, "private message");
+    let linked = base.path().join("linked");
+    git(&repo, &["worktree", "add", "--detach", "../linked", "HEAD"]);
+    write(&repo, "tests/test_pay.py", "def test_uncommitted(): pass");
+    write(&repo, "docs/untracked.md", "new");
+    let preview = ok(&repo.join("src"), &["init", "--dry-run"]);
+    assert_eq!(preview["drafts"], 3);
+    assert!(!repo.join(".openctx").exists());
+    let created = ok(&repo, &["init"]);
+    assert_eq!(preview["files"], created["files"]);
+    assert_eq!(
+        created["collection"]["head"],
+        git(&repo, &["rev-parse", "HEAD"])
+    );
+    assert_eq!(created["collection"]["shallow"], false);
+    assert_eq!(created["collection"]["truncated"], false);
+    assert_eq!(ok(&repo, &["init"])["changed"], false);
+    let status = ok(&repo, &["status"]);
+    assert_eq!(status["drafts"], 3);
+    assert_eq!(status["eligible_rules"], 0);
+    assert!(
+        status["next_action"]
+            .as_str()
+            .unwrap()
+            .contains("--allow-drafts")
+    );
+    assert_eq!(ok(&repo, &["check", "--strict"])["counts"]["info"], 3);
+    assert_eq!(
+        ok(&repo, &["pack", "--path", "src/pay.py"])["outcome"],
+        "empty"
+    );
+    let packet = ok(
+        &repo.join("src"),
+        &["pack", "--allow-drafts", "--path", "src/pay.py"],
+    );
+    assert_eq!(ids(&packet).len(), 3);
+    let text = packet.to_string();
+    assert!(text.contains("test_order"));
+    for secret in [
+        "test_uncommitted",
+        "private definition",
+        "private message",
+        "untracked.md",
+    ] {
+        assert!(!text.contains(secret));
+    }
+    let attached = ok(&linked.join("src"), &["add", "codex"]);
+    assert_eq!(attached["collection"], created["collection"]);
+    assert_eq!(ok(&linked, &["add", "codex"])["changed"], false);
+    assert_eq!(ok(&linked, &["remove", "codex"])["changed"], true);
+    assert_eq!(ok(&linked, &["status"])["drafts"], 3);
+}
+
+#[test]
+fn empty_mode_new_and_legacy_configs_and_ambiguous_stores() {
+    for root in [
+        ".openctx",
+        ".openctx/config.toml/child",
+        ".openctx/clients.json",
+    ] {
+        let d = tempdir().unwrap();
+        response(d.path(), &["init", "--root", root], 2);
+        assert!(!d.path().join(".openctx").exists());
+    }
+    for command in [&["init", "--empty"][..], &["add", "codex", "--empty"]] {
+        let dir = tempdir().unwrap();
+        let cwd = dir.path();
+        write(cwd, ".git", "gitdir: missing");
+        let value = ok(cwd, command);
+        assert!(value["collection"].is_null());
+        assert_eq!(value["drafts"], 0);
+        assert!(cwd.join(".openctx/config.toml").is_file());
+        assert!(cwd.join(".openctx/knowledge").is_dir());
+        assert!(!cwd.join("openctx.toml").exists());
+        rule(cwd, "topic", "", "Useful");
+        let config = ".openctx/config.toml";
+        assert_eq!(
+            ok(cwd, &["check", "--config", config])["counts"]["concepts"],
+            1
+        );
+        write(
+            cwd,
+            "openctx.toml",
+            "schema=1\n[[bundles]]\nalias='other'\nroot='knowledge'\n",
+        );
+        response(cwd, &["check"], 2);
+        response(cwd, &["init"], 2);
+        assert_eq!(
+            ok(cwd, &["get", "local:topic", "--config", config])["body"],
+            "Useful"
+        );
+    }
+    let dir = project();
+    assert_eq!(ok(dir.path(), &["init"])["changed"], false);
+    assert!(!dir.path().join(".openctx/config.toml").exists());
+
+    let d = tempdir().unwrap();
+    let cwd = d.path();
+    write(
+        cwd,
+        ".okf/knowledge/a.md",
+        "---\ntype: Term\n---\nGlossary.",
+    );
+    fs::create_dir(cwd.join("knowledge")).unwrap();
+    response(cwd, &["init"], 2);
+    response(cwd, &["add", "pi"], 2);
+    assert!(!cwd.join(".openctx").exists());
+    fs::remove_dir(cwd.join("knowledge")).unwrap();
+    let created = ok(cwd, &["init"]);
+    assert_eq!(created["drafts"], 0);
+    assert_eq!(ok(cwd, &["get", "local:a"])["body"], "Glossary.");
+    assert!(!cwd.join(".openctx/knowledge").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn hidden_configuration_cannot_escape_through_a_link() {
+    use std::os::unix::fs::symlink;
+    let d = tempdir().unwrap();
+    let outside = tempdir().unwrap();
+    symlink(outside.path(), d.path().join(".openctx")).unwrap();
+    for args in [
+        &["init"][..],
+        &["add", "codex"],
+        &["check", "--config", ".openctx/config.toml"],
+    ] {
+        response(d.path(), args, 3);
+    }
+    assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn status_checks_path_without_running_another_executable() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    let probe = |path: &Path| {
+        let mut command = run(cwd, &["status", "--format", "json"]);
+        let result = command.env("PATH", path).assert().success();
+        let data: Value = serde_json::from_slice(&result.get_output().stdout).unwrap();
+        data["executable_on_path"].clone()
+    };
+    assert_eq!(probe(cwd), "missing");
+    assert_eq!(probe(binary().parent().unwrap()), "same");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        write(cwd, "openctx", "#!/bin/sh\necho unexpected > executed\n");
+        fs::set_permissions(cwd.join("openctx"), fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(probe(cwd), "different");
+        assert!(!cwd.join("executed").exists());
     }
 }

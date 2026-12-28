@@ -9,6 +9,37 @@ fn field(v: &Value) -> String {
     v.as_str().map_or_else(|| v.to_string(), str::to_owned)
 }
 
+fn collection(out: &mut String, v: &Value) {
+    let report = &v["collection"];
+    if let Some(state) = report["state"].as_str() {
+        writeln!(out, "Local Git · {state}").unwrap();
+        if state == "collected" {
+            writeln!(
+                out,
+                "{} commits · {} candidates · shallow {} · truncated {}",
+                report["commits"], report["candidates"], report["shallow"], report["truncated"]
+            )
+            .unwrap();
+            for entry in report["selected"].as_array().into_iter().flatten() {
+                writeln!(
+                    out,
+                    "  {}  {}",
+                    field(&entry["id"]),
+                    field(&entry["source"])
+                )
+                .unwrap();
+            }
+        }
+    }
+    if let Some(n) = v["drafts"].as_u64().filter(|n| *n > 0) {
+        writeln!(
+            out,
+            "{n} drafts · preview with openctx pack --allow-drafts --require ID"
+        )
+        .unwrap();
+    }
+}
+
 /// Choose a display layout by schema and sanitize terminal control characters.
 pub(super) fn report(v: &Value) -> String {
     let mut out = String::new();
@@ -36,10 +67,12 @@ pub(super) fn report(v: &Value) -> String {
                 "Degraded"
             } else if v["state"] == "missing" {
                 "Missing"
+            } else if v["eligible_rules"] == 0 && v["drafts"].as_u64().unwrap_or(0) > 0 {
+                "Configured · drafts awaiting review"
             } else if v["eligible_rules"] == 0 {
-                "Connected · no project rules yet"
+                "Configured · no project rules yet"
             } else {
-                "Connected"
+                "Local lookup verified"
             };
             writeln!(
                 out,
@@ -48,6 +81,19 @@ pub(super) fn report(v: &Value) -> String {
                 data("eligible_rules")
             )
             .unwrap();
+            if v["action"] != "remove"
+                && matches!(
+                    v["executable_on_path"].as_str(),
+                    Some("different" | "missing")
+                )
+            {
+                writeln!(
+                    out,
+                    "openctx on PATH · {}. Check openctx version in the client environment.",
+                    data("executable_on_path")
+                )
+                .unwrap();
+            }
             if v["action"] == "status" {
                 writeln!(out, "{}", data("clients")).unwrap();
             } else if v["action"] == "add" {
@@ -61,6 +107,7 @@ pub(super) fn report(v: &Value) -> String {
             for path in v["preserved"].as_array().into_iter().flatten() {
                 writeln!(out, "Preserved {}", field(path)).unwrap();
             }
+            collection(&mut out, v);
             writeln!(out, "{}", data("next_action")).unwrap();
         }
         Some("init.v1" | "skill.v1") => {
@@ -72,6 +119,7 @@ pub(super) fn report(v: &Value) -> String {
                 "unchanged"
             };
             writeln!(out, "{} · {status}", data("action")).unwrap();
+            collection(&mut out, v);
             for f in v["files"].as_array().into_iter().flatten() {
                 writeln!(
                     out,
@@ -127,8 +175,9 @@ pub(super) fn report(v: &Value) -> String {
         Some("check.v1") => {
             writeln!(
                 out,
-                "{} files · {} · snapshot {}",
+                "{} files · {} with path hints · {} · snapshot {}",
                 data("files_checked"),
+                data("path_mapped"),
                 data("counts"),
                 data("snapshot_id")
             )

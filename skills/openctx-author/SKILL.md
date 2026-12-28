@@ -1,7 +1,7 @@
 ---
 name: openctx-author
 description: Create, update, retire or validate project rules in an Open Knowledge Format bundle that openctx reads. Use when a rule, policy or procedure must be written down, corrected, replaced or checked. Use openctx-workflow to find and apply existing rules.
-compatibility: A host with shell access to openctx 0.2 and write access to the bundle.
+compatibility: A host with shell access to openctx 0.3 and write access to the bundle.
 ---
 # Write project rules
 
@@ -11,7 +11,9 @@ sentence and identify the narrowest affected path. Check for an existing rule
 before proposing one draft. Flag uncertainty. Without evidence ask the team
 which behavior to protect. Never invent examples inside a real bundle.
 
-1. Find the bundle roots in openctx.toml. If the file is missing, preview
+1. Find bundle roots in .openctx/config.toml or the legacy openctx.toml.
+   Inspect Evidence drafts against the cited revision before proposing rules.
+   If the file is missing, preview
    openctx add with the intended agent and --dry-run and ask before running it. Look for an existing rule with
    openctx search and --all-statuses. Update that rule instead of adding another.
 2. Write one rule per Markdown file. Avoid the reserved names index.md and log.md.
@@ -31,7 +33,7 @@ which behavior to protect. Never invent examples inside a real bundle.
 
    - type is mandatory. A file without it is not a rule.
    - x-openctx-paths lists globs of the code that the rule governs. Paths start at
-     the directory of openctx.toml. Without this key a changed file cannot find the rule.
+     the workspace directory. A reviewed workspace policy may also require the rule.
    - x-openctx-requires lists rules that must always arrive together with this one.
    - x-openctx-roles lists roles that should see the rule earlier.
    - title, tags and the body are searched as text. Use the words of a typical task.
@@ -44,8 +46,8 @@ which behavior to protect. Never invent examples inside a real bundle.
    only for a known review date. By default openctx leaves out drafts and stale rules
    and answers a retired name with its replacement.
 6. Run openctx check --strict. Fix each error and explain each warning that stays.
-   Run openctx pack with --path set to a governed file and confirm the rule arrives
-   whole. Run openctx impact with --path set to the rule file and review each rule
+   Preview drafts with openctx pack --allow-drafts --require ID --path FILE.
+   After approval repeat with --path FILE alone and confirm the rule arrives whole. Run openctx impact with --path set to the rule file and review each rule
    that depends on it.
 7. Describe the code on the main branch. When a rule follows from a code change,
    update it after that change is merged, in a separate pull request or a later CI

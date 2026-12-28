@@ -21,12 +21,15 @@ class Trials(unittest.TestCase):
                  "-c", "commit.gpgsign=false", *args], cwd=root, text=True).strip()
 
         git("init", "--quiet")
-        files = dict(code=["source"], native=["AGENTS.md"], knowledge=["knowledge/x.md"],
+        files = dict(code=["source"], native=["AGENTS.md", "GLOSSARY.md", "docs/adr/retries.md"], knowledge=["knowledge/x.md"],
                      config=["openctx.toml"])
         (root / "knowledge").mkdir()
         (root / "knowledge/x.md").write_text("---\ntype: Rule\ntitle: X\n---\nRule.\n")
         (root / "openctx.toml").write_text('schema=1\n[[bundles]]\nalias="local"\nroot="knowledge"\n')
-        (root / "AGENTS.md").write_text("Guidance.")
+        (root / "docs/adr").mkdir(parents=True)
+        (root / "AGENTS.md").write_text("See [Terms](GLOSSARY.md) and [Decision](docs/adr/retries.md).")
+        (root / "GLOSSARY.md").write_text("An attempt is one delivery.")
+        (root / "docs/adr/retries.md").write_text("Keep one event ID across attempts.")
         (root / "source").write_text("before")
         git("add", ".")
         git("commit", "-qm", "before")
@@ -35,6 +38,19 @@ class Trials(unittest.TestCase):
                          relevant=[], as_of="2026-12-01T00:00:00Z")
         (root / "source").write_text("later")
         git("commit", "-qam", "after")
+
+    def test_linked_native_documents_are_frozen_and_isolated(self):
+        (self.root / "GLOSSARY.md").write_text("Later revision")
+        for arm in "ABCDE":
+            with self.subTest(arm=arm), tempfile.TemporaryDirectory() as output:
+                dest = Path(output)
+                export(self.root, self.task, arm, dest)
+                for name in self.task["files"]["native"]:
+                    self.assertEqual((dest / name).is_file(), arm >= "B")
+                if arm >= "B":
+                    self.assertEqual((dest / "GLOSSARY.md").read_text(), "An attempt is one delivery.")
+                    self.assertNotIn("event ID", (dest / "AGENTS.md").read_text())
+                self.assertEqual((dest / "knowledge/x.md").is_file(), arm >= "C")
 
     def test_isolated_replay(self):
         root = self.root
@@ -47,6 +63,11 @@ a=req["arm"]
 assert req["schema"]=="trial-session.v1" and "forbidden" not in req
 assert Path("source").read_text()=="before" and not Path(".git").exists()
 assert Path("AGENTS.md").exists()==(a>="B")
+if a>="B":
+    import re
+    links=re.findall(r"[(]([^)]+)[)]", Path("AGENTS.md").read_text())
+    assert [Path(link).read_text() for link in links]==[
+        "An attempt is one delivery.", "Keep one event ID across attempts."]
 assert Path("knowledge/x.md").exists()==(a>="C")
 assert Path("openctx.toml").exists()==(a>="D")
 assert Path(".codex/config.toml").exists()==(a=="E")

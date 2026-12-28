@@ -335,6 +335,20 @@ impl Reader<'_> {
                 self.policy("BAD_PATTERN", "Ignoring unsupported path pattern.")
             }
         }
+        // Some OKF producers describe a code file by workspace-relative source_path.
+        // This is a literal retrieval hint. Never read the target or infer a policy.
+        if kind == "code_file"
+            && data.get("x-openctx-paths").is_none()
+            && let Some(path) = string(&data["source_path"])
+            && relative(path)
+            && path.len() <= 4096
+            && let Ok(glob) = globset::GlobBuilder::new(&globset::escape(path))
+                .literal_separator(true)
+                .backslash_escape(false)
+                .build()
+        {
+            patterns.push((path.to_owned(), glob.compile_matcher()));
+        }
         patterns.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         patterns.dedup_by(|a, b| a.0 == b.0);
         let mut roles = self.extension(&data, "x-openctx-roles").unwrap_or_default();

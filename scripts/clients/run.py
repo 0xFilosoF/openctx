@@ -199,7 +199,7 @@ def main():
     source, clone, linked = [Path("/work") / name for name in ("source", "clone", "linked")]
     command("git", "init", "-q", "-b", "main", source)
     command(CLI, "init", cwd=source)
-    rules = source / "knowledge/rules"
+    rules = source / ".openctx/knowledge/rules"
     rules.mkdir()
     shutil.copyfile("/opt/retry.md", rules / "retry.md")
     (source / "retry.task").write_text("retry")

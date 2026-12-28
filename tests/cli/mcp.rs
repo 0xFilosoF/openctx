@@ -269,3 +269,47 @@ fn malformed_messages_cancellation_and_eof_are_bounded() {
         .stdout("")
         .stderr("");
 }
+
+#[test]
+fn pack_errors_explain_how_to_retry_without_echoing_arguments() {
+    let dir = project();
+    let mut c = Client::start(dir.path(), LEGACY, &[]);
+    for args in [
+        json!({"known_paths":["secret"]}),
+        json!({"query":"secret"}),
+        json!({"paths":["/secret"]}),
+        json!({"paths":["."]}),
+    ] {
+        let v = c.call("openctx_pack", args, true);
+        assert_eq!(v["code"], "USAGE");
+        assert!(v["message"].as_str().unwrap().contains("src/send.rs"));
+        assert!(!v.to_string().contains("secret"));
+    }
+    c.call(
+        "openctx_pack",
+        json!({"task":"change retries","paths":["src/send.rs"]}),
+        false,
+    );
+    c.finish();
+}
+
+#[test]
+fn managed_config_keeps_the_workspace_anchor_and_restart_boundary() {
+    let dir = tempdir().unwrap();
+    let cwd = dir.path();
+    ok(cwd, &["init", "--empty"]);
+    rule(cwd, "read", "x-openctx-paths: [src/**]\n", "Managed.");
+    let mut client = Client::start(cwd, LEGACY, &[]);
+    let call = json!({"paths":["src/a.rs"]});
+    assert_eq!(
+        client.call("openctx_pack", call.clone(), false)["items"][0]["id"],
+        "local:read"
+    );
+    write(
+        cwd,
+        ".openctx/config.toml",
+        "schema=1\n[[bundles]]\nalias='other'\nroot='.openctx/knowledge'\n",
+    );
+    assert_eq!(client.call("openctx_pack", call, true)["exit"], 6);
+    client.finish();
+}

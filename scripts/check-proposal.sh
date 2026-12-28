@@ -14,7 +14,7 @@ echo 'fn send() {}' > src/send.rs
 git add .
 git -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
     -c core.hooksPath=/dev/null commit -qm 'Synthetic implementation'
-cat > knowledge/retry.md <<'RULE'
+cat > .openctx/knowledge/retry.md <<'RULE'
 ---
 type: Rule
 status: draft
@@ -27,11 +27,11 @@ RULE
 "$binary" check --strict
 "$binary" pack --path src/send.rs --require local:retry --allow-drafts --format json >/dev/null
 # The fixture represents a separate maintainer's approval.
-sed 's/status: draft/status: stable/' knowledge/retry.md > approved
-mv approved knowledge/retry.md
-git add knowledge/retry.md
-git diff --cached --no-ext-diff --no-textconv -- knowledge/retry.md > approved.patch
-git restore --staged --worktree -- knowledge/retry.md
+sed 's/status: draft/status: stable/' .openctx/knowledge/retry.md > approved
+mv approved .openctx/knowledge/retry.md
+git add .openctx/knowledge/retry.md
+git diff --cached --no-ext-diff --no-textconv -- .openctx/knowledge/retry.md > approved.patch
+git restore --staged --worktree -- .openctx/knowledge/retry.md
 for attempt in 1 2
 do
     if ! git apply --reverse --check approved.patch 2>/dev/null
@@ -44,10 +44,10 @@ do
         --as-of 2026-12-01T00:00:00Z
 done
 cmp packet.1 packet.2
-grep -q 'x-vendor: retained' knowledge/retry.md
-test "$(find knowledge -name '*.md' | wc -l)" -eq 1
+grep -q 'x-vendor: retained' .openctx/knowledge/retry.md
+test "$(find .openctx/knowledge -name '*.md' | wc -l)" -eq 1
 
-cat >> openctx.toml <<'POLICY'
+cat >> .openctx/config.toml <<'POLICY'
 
 [[policies]]
 id = "delivery"

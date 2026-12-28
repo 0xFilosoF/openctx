@@ -24,10 +24,10 @@ pub struct Workspace {
     pub(crate) semantic: crate::semantic::Store,
 }
 impl Workspace {
-    /// Find the nearest `openctx.toml` starting at `cwd` and index all its bundles.
+    /// Find the nearest openctx workspace starting at `cwd` and index all its bundles.
     ///
     /// Discovery includes the first ancestor containing a `.git` entry and stops
-    /// there. Bundle paths are relative to the configuration file's directory.
+    /// there. Bundle paths are relative to the workspace root.
     ///
     /// # Errors
     ///
@@ -139,6 +139,7 @@ impl Workspace {
         let errors = counts("error");
         let warnings = counts("warning");
         let mut report = json!({"schema":"check.v1","snapshot_id":index.snapshot,"files_checked":index.markdown_files.len(),
+            "path_mapped":index.docs.iter().filter(|d| !d.patterns.is_empty()).count(),
             "okf_version":profile().version,"bundles":index.bundles,"as_of":utc(req.as_of),
             "counts":{"errors":errors,"warnings":warnings,"info":counts("info"),"concepts":index.docs.len()},"findings":findings});
         if req.comparison.is_some() {

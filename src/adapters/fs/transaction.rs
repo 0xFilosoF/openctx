@@ -47,6 +47,11 @@ impl Plan {
     /// Report existing, unconfigured OKF roots without traversing the code tree.
     pub fn candidates(&self) -> Result<Vec<String>> {
         let mut candidates = Vec::new();
+        for path in [DEFAULT_ROOT, ".okf/knowledge"] {
+            if self.has_dir(path)? {
+                candidates.push(path.to_owned());
+            }
+        }
         let entries = self
             .dir
             .entries()

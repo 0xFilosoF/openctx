@@ -7,10 +7,13 @@ pub(crate) const MAX_BYTES: usize = 1 << 20;
 /// Maximum size of the UTF-8 task text in bytes.
 pub(crate) const TASK_LIMIT: usize = 64 << 10;
 
-/// A versioned `openctx.toml` with bundle roots, query defaults and scan limits.
+/// A versioned workspace configuration with bundle roots, query defaults and scan limits.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Config {
+    /// Display name for policy diagnostics. Excluded from snapshot identity.
+    #[serde(skip)]
+    pub origin: Option<String>,
     pub schema: u32,
     pub bundles: Vec<Bundle>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -91,6 +94,7 @@ impl Config {
     /// Construct the implicit `local` bundle used by `--bundle`.
     pub fn single(root: String) -> Self {
         Self {
+            origin: None,
             schema: 1,
             bundles: vec![Bundle {
                 alias: "local".into(),

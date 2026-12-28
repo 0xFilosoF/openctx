@@ -12,6 +12,81 @@
     "changed": {
       "type": "boolean"
     },
+    "collection": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "properties": {
+            "candidates": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "commits": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "head": {
+              "anyOf": [
+                {
+                  "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "selected": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source",
+                  "id"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "shallow": {
+              "type": "boolean"
+            },
+            "state": {
+              "enum": [
+                "no_repository",
+                "unavailable",
+                "collected"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "drafts": {
+      "minimum": 0,
+      "type": "integer"
+    },
     "files": {
       "items": {
         "additionalProperties": true,
