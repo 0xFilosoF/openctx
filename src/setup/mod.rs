@@ -290,13 +290,24 @@ fn smoke(root: &Path, config: &Config, now: OffsetDateTime) -> Result<(usize, Op
         config: config.clone(),
     })?;
     ws.complete()?;
+    let issues = retrieval::policy_issues(&ws.index, now)?;
+    if !issues.is_empty() {
+        return Err(Error::new(
+            5,
+            "CHECK_FAILED",
+            "Resolve unavailable workspace policies before setup.",
+        )
+        .details(json!({"findings":issues})));
+    }
     let mut request = Request::new();
     request.task = Some("setup".into());
     let req = request.resolve(config, now, None)?;
     let mut count = 0;
     let mut id = None;
     for (i, d) in ws.index.docs.iter().enumerate() {
-        if retrieval::exclusion(d, &req).is_none() && retrieval::closure(&ws.index, i, &req).is_ok()
+        if !d.empty_rule()
+            && retrieval::exclusion(d, &req).is_none()
+            && retrieval::closure(&ws.index, i, &req).is_ok()
         {
             count += 1;
             if id.is_none() {

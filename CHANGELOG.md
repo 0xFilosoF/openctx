@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0-rc.1 (Unreleased)
+
+### Changed
+
+- Check path policy IDs and dependencies before delivery. A missing, filtered or empty required rule degrades local readiness and fails strict checks.
+- Resolve verification at request time, including in reusable indexes. Later reviews cannot raise earlier trust.
+- Require full delivery of every labelled mandatory concept in the evaluation gate.
+
 ## 0.2.0
 
 ### Added

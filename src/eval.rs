@@ -110,6 +110,7 @@ impl Metrics {
             ("hit_at_3", &self.hit, 0.85),
             ("mrr_at_10", &self.mrr, 0.70),
             ("mandatory_coverage", &self.coverage, 1.),
+            ("mandatory_full_coverage", &self.full_coverage, 1.),
             ("negative_precision", &self.negative, 0.90),
             ("budget_integrity", &self.budget, 1.),
             ("repeatability", &self.repeat, 1.),

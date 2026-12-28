@@ -39,7 +39,7 @@ For comparison the gate applies thresholds to the full strategy and blocks any p
 
 ### Compatibility
 
-`mandatory_coverage` counts cases with all labeled IDs present. `mandatory_full_coverage` requires the entire text of each such rule. Compare `delivered` and `delivered_full` for individual cases. The CLI has no observation of application, so `applied` is null and `mandatory_application` has denominator zero. Use independent judgement in [trials](trials.md). The frozen gate still uses the original ID metric.
+`mandatory_coverage` counts cases with all labeled IDs present. `mandatory_full_coverage` requires the entire text of each such rule. Compare `delivered` and `delivered_full` for individual cases. The CLI has no observation of application, so `applied` is null and `mandatory_application` has denominator zero. Use independent judgement in [trials](trials.md). Since 0.3.0-rc.1 the gate requires both ID and full coverage. See [ADR 0014](adr/0014-delivery-checks.md).
 
 Build the tagged 0.1.2 binary and a pre-refactor binary with path policies in separate checkouts. Save the executables and run the [differential check](../scripts/differential.py) with matching features.
 

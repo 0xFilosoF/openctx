@@ -136,8 +136,7 @@ fn evaluate(agent: Agent, cwd: &Path, event: &Value) -> Result<(Value, Option<fs
         .index
         .docs
         .iter()
-        .filter(|d| d.deadline.is_some())
-        .map(|d| d.freshness(now))
+        .map(|d| (d.freshness(now), d.trust(now)))
         .collect();
     let key = sha256(json_line(&(&ws.index.snapshot, &freshness, &req.paths)));
     let mut state = fs::Plan::new(&std::env::temp_dir())?;

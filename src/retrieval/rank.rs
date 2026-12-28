@@ -149,7 +149,7 @@ pub(crate) fn rank(
         req,
         matches!(purpose, Purpose::Search { audit: true }),
     );
-    let groups = required_groups(index, req, &excluded)?;
+    let groups = required_groups(index, req)?;
     let (normalized, mut terms) = query(&req.task);
     let mut gaps = BTreeMap::new();
     let mut docs = Vec::with_capacity(index.docs.len());
@@ -167,7 +167,7 @@ pub(crate) fn rank(
                 hit.patterns = d.matched(&req.paths);
             }
             hit.role = req.role.as_ref().is_some_and(|r| d.roles.contains(r));
-            hit.trust = match d.trust {
+            hit.trust = match d.trust(req.as_of) {
                 Trust::HumanReviewed => 0.2,
                 Trust::MachineConfirmed => 0.1,
                 Trust::Unverified => 0.,

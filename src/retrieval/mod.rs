@@ -21,7 +21,7 @@ pub(crate) fn exclusion(doc: &Concept, req: &Resolved) -> Option<&'static str> {
         "stable" | "draft" => {}
         _ => return Some("unknown_status"),
     }
-    if doc.trust < req.policy.min_trust {
+    if doc.trust(req.as_of) < req.policy.min_trust {
         return Some("trust");
     }
     if !req.policy.allow_stale && matches!(doc.freshness(req.as_of), "stale" | "malformed") {
@@ -81,6 +81,9 @@ pub(crate) fn closure(index: &Index, root: usize, req: &Resolved) -> PolicyResul
                 return Err("requirement_limit");
             }
             let d = &self.index.docs[i];
+            if d.empty_rule() && !self.active.is_empty() {
+                return Err("empty_rule");
+            }
             if d.invalid_requires {
                 return Err("invalid_requirement");
             }
@@ -118,20 +121,60 @@ pub(crate) struct RequiredGroup {
     pub dependencies: Dependencies,
 }
 
-fn required_groups(index: &Index, req: &Resolved, excluded: &[Option<&str>]) -> Result<Groups> {
+/// Resolve the same root for the offline policy check and runtime delivery.
+fn required_root(index: &Index, id: &str, req: &Resolved) -> Result<(usize, Vec<String>)> {
+    let &i = index
+        .ids
+        .get(id)
+        .ok_or_else(|| Error::required(format!("Required ID {id} is missing.")))?;
+    let (target, chain) = redirect(index, i)
+        .map_err(|why| Error::required(format!("Cannot resolve {id} ({why}).")))?;
+    let doc = &index.docs[target];
+    if let Some(reason) = exclusion(doc, req) {
+        return Err(Error::required(format!(
+            "Required concept {id} is excluded ({reason})."
+        )));
+    }
+    if doc.empty_rule() {
+        return Err(Error::required(format!(
+            "Required rule {id} has an empty body."
+        )));
+    }
+    Ok((target, chain))
+}
+
+/// Check each configured policy independently, without guessing a sample path.
+pub(crate) fn policy_issues(index: &Index, now: time::OffsetDateTime) -> Result<Vec<Diagnostic>> {
+    let mut out = Vec::new();
+    let mut request = Request::new();
+    request.task = Some("check".into());
+    let mut req = request.resolve(&index.config, now, None)?;
+    for policy in &index.config.policies {
+        req.policy.min_trust = policy.min_trust.max(index.config.selection.min_trust);
+        for id in &policy.require {
+            let result = required_root(index, id, &req)
+                .and_then(|(i, _)| closure(index, i, &req).map_err(Error::required));
+            if let Err(error) = result {
+                out.push(Diagnostic::new(
+                    "openctx.toml",
+                    1,
+                    "POLICY_UNAVAILABLE",
+                    "policy",
+                    format!(
+                        "Policy {} cannot deliver {id}. {}",
+                        policy.id, error.message
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn required_groups(index: &Index, req: &Resolved) -> Result<Groups> {
     let mut groups = Groups::new();
     for id in &req.required {
-        let &i = index
-            .ids
-            .get(id)
-            .ok_or_else(|| Error::required(format!("Required ID {id} is missing.")))?;
-        let (target, chain) = redirect(index, i)
-            .map_err(|why| Error::required(format!("Cannot resolve {id} ({why}).")))?;
-        if let Some(reason) = excluded[target] {
-            return Err(Error::required(format!(
-                "Required concept is excluded ({reason})."
-            )));
-        }
+        let (target, chain) = required_root(index, id, req)?;
         let group = groups.entry(target).or_default();
         for old in chain {
             if !group.redirects.contains(&old) {

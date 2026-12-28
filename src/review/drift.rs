@@ -132,8 +132,11 @@ impl Finding {
             if doc.status != "stable" {
                 self.flag(State::ReviewNeeded, "not_stable");
             }
-            if protected && doc.trust < req.policy.min_trust {
+            if protected && doc.trust(req.as_of) < req.policy.min_trust {
                 self.flag(State::ReviewNeeded, "insufficient_trust");
+            }
+            if protected && doc.empty_rule() {
+                self.flag(State::Invalid, "empty_rule");
             }
             if doc.invalid_requires
                 || (!doc.requires.is_empty() && retrieval::closure(index, i, req).is_err())

@@ -189,3 +189,80 @@ fn configuration_validates_all_globs_and_required_ids() {
         4,
     );
 }
+
+#[test]
+fn readiness_resolves_all_policy_roots_and_rejects_empty_rule_bodies() {
+    let dir = project();
+    let cwd = dir.path();
+    write(cwd, "openctx.toml", CONFIG);
+    rule(cwd, "other", REVIEW, "A valid but unrelated rule.");
+    let strict = response(cwd, &["check", "--strict"], 5);
+    assert_eq!(
+        strict["details"]["findings"][0]["code"],
+        "POLICY_UNAVAILABLE"
+    );
+    assert!(
+        strict["details"]["findings"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("local:rules/retry")
+    );
+    assert_eq!(ok(cwd, &["status"])["state"], "degraded");
+    response(cwd, &["add", "codex"], 5);
+    assert!(!cwd.join(".codex").exists());
+
+    rule(cwd, "rules/retry", REVIEW, "  ");
+    response(cwd, &["pack", "--require", "local:rules/retry"], 4);
+    response(cwd, PACK, 4);
+    assert_eq!(
+        ok(cwd, &["get", "local:rules/retry"])["id"],
+        "local:rules/retry"
+    );
+    rule(
+        cwd,
+        "rules/retry",
+        &format!("{REVIEW}x-openctx-requires: [/dep.md]\n"),
+        "Retry.",
+    );
+    rule(cwd, "dep", REVIEW, "");
+    response(cwd, PACK, 4);
+    rule(cwd, "dep", "", "Trust required.");
+    response(cwd, &["check", "--strict"], 5);
+    rule(cwd, "dep", REVIEW, "Ready.");
+    ok(cwd, &["check", "--strict"]);
+    assert_eq!(ok(cwd, &["status"])["state"], "verified");
+}
+
+#[test]
+fn trust_is_evaluated_per_query_on_one_snapshot() {
+    let dir = project();
+    rule(
+        dir.path(),
+        "topic",
+        "verified: [{by: 'human:t', at: '2026-12-20'}, {by: 'ci', at: '2026-11-07'}, {by: 'human:t', at: '2026-12-02T03:00:00+03:00'}]\n",
+        "Check topic.",
+    );
+    let ws = openctx::Workspace::open(dir.path()).unwrap();
+    let query = |at, floor| {
+        ws.pack(&json!({"schema":"request.v1","as_of":at,"required":["local:topic"],"min_trust":floor,"format":"json"}).to_string())
+    };
+    let boundary = query("2026-12-02T00:00:00Z", "human-reviewed").unwrap();
+    assert!(boundary.contains("\"trust\":\"human-reviewed\""));
+    assert_eq!(query(CLOCK, "human-reviewed").unwrap_err().exit, 4);
+    assert!(
+        query(CLOCK, "machine-confirmed")
+            .unwrap()
+            .contains("\"trust\":\"machine-confirmed\"")
+    );
+    assert_eq!(
+        ok(dir.path(), &["get", "local:topic", "--as-of", CLOCK])["metadata"]["trust"],
+        "machine-confirmed"
+    );
+    assert_eq!(
+        ok(
+            dir.path(),
+            &["search", "topic", "--as-of", "2026-10-01T00:00:00Z"]
+        )["matches"][0]["trust"],
+        "unverified"
+    );
+}

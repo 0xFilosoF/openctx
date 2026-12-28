@@ -133,7 +133,8 @@ impl Workspace {
     /// Strict mode treats warnings as failures and preserves the report in the error.
     pub(crate) fn check(&self, req: &Resolved, strict: bool) -> Result<Value> {
         let index = &self.index;
-        let findings = policy_findings(index, req);
+        let mut findings = policy_findings(index, req);
+        findings.extend(retrieval::policy_issues(index, req.as_of)?);
         let counts = |level: &str| findings.iter().filter(|d| d.severity == level).count();
         let errors = counts("error");
         let warnings = counts("warning");
@@ -173,7 +174,7 @@ impl Workspace {
         let mut matches = Vec::new();
         for hit in ranked.hits.iter().take(limit) {
             let d = &index.docs[hit.doc];
-            let mut item = json!({"id":d.id,"file":d.file,"title":d.title,"status":d.status,"trust":d.trust,
+            let mut item = json!({"id":d.id,"file":d.file,"title":d.title,"status":d.status,"trust":d.trust(req.as_of),
                 "freshness":d.freshness(req.as_of),"score_micros":hit.score(),"reasons":hit.reasons(false)});
             if let Some(support) = &hit.support {
                 item["semantic"] = json!(support);
@@ -270,6 +271,15 @@ pub(crate) fn comparison(
 fn policy_findings(index: &Index, req: &Resolved) -> Vec<Diagnostic> {
     let mut out = index.findings.clone();
     for (i, d) in index.docs.iter().enumerate() {
+        if d.empty_rule() && d.status == "stable" {
+            out.push(Diagnostic::new(
+                &d.file,
+                2,
+                "EMPTY_RULE",
+                "policy",
+                "Add a body before requiring this rule.",
+            ));
+        }
         if d.status == "deprecated" && crate::retrieval::redirect(index, i).is_err() {
             out.push(Diagnostic::new(
                 &d.file,

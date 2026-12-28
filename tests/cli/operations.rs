@@ -234,4 +234,22 @@ fn evaluation_distinguishes_an_excerpt_from_delivery_and_application() {
     assert_eq!(result["delivered"], json!(["local:topic"]));
     assert_eq!(result["delivered_full"], json!([]));
     assert_eq!(result["applied"], Value::Null);
+    let mut cases = String::new();
+    for n in 0..10 {
+        let mut item = case.clone();
+        item["id"] = json!(format!("hit-{n}"));
+        cases += &format!("{item}\n");
+        item["id"] = json!(format!("no-{n}"));
+        item["request"]["task"] = json!("airship");
+        item["must_include"] = json!([]);
+        item["relevant"] = json!([]);
+        item["outcome"] = json!("empty");
+        cases += &format!("{item}\n");
+    }
+    write(cwd, "cases.jsonl", &cases);
+    let blocked = response(cwd, &["eval", "--cases", "cases.jsonl", "--gate"], 5);
+    assert_eq!(
+        blocked["details"]["gate"]["failures"],
+        json!(["mandatory_full_coverage"])
+    );
 }
