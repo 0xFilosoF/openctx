@@ -24,6 +24,9 @@ pub(crate) use {
     write::{initial_config, skill_files},
 };
 
+/// Maximum number of entries considered across all active bundles.
+pub(crate) const MAX_ENTRIES: usize = 200_000;
+
 /// The directory anchoring relative paths and its validated configuration.
 pub(crate) struct Project {
     pub root: PathBuf,
