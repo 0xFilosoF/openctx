@@ -20,6 +20,7 @@ cmp tests/golden/delivery.json target/reports/delivery.json
 }
 python3 scripts/test_trials.py
 python3 scripts/trials.py > target/reports/trials.json
+python3 scripts/trial_quality.py target/reports/trials.json > target/reports/trial-quality.json
 cargo run --locked --example validate -- target/reports/delivery.json target/reports/development.json target/reports/held-out.json target/reports/trials.json
 scripts/check-proposal.sh
 "$binary" -C fixtures/wiki check --strict --as-of 2026-12-01T00:00:00Z

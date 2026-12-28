@@ -6,7 +6,8 @@ import sys
 import tempfile
 import unittest
 
-from trials import compare, export, fallback_details, ROOT
+from trial_quality import analyze
+from trials import compare, digest, export, fallback_details, ROOT
 
 
 class Trials(unittest.TestCase):
@@ -88,6 +89,13 @@ print(json.dumps(dict(schema="trial-observation.v1",ids=[],full=[],applied=[],fi
         self.assertEqual(len(report["sessions"]), 10)
         self.assertEqual(report["clients"]["fixture-1"]["E"]["cost_per_accepted"], 0.25)
         self.assertNotIn("Review code", json.dumps(report))
+        self.assertIn("scripted", analyze(report, manifest.read_bytes())["blockers"])
+        report_path = root / "report.json"
+        report_path.write_text(json.dumps(report))
+        gate = subprocess.run([sys.executable, ROOT / "scripts/trial_quality.py",
+                               report_path, "--manifest", manifest, "--gate"], capture_output=True)
+        self.assertEqual(gate.returncode, 5)
+        self.assertFalse(json.loads(gate.stdout)["improved"])
 
     def test_fallback_requires_the_same_snapshot_and_provider(self):
         profile = dict(provider_fingerprint="a"*64, snapshot_id="b"*64, bytes=123,
@@ -115,6 +123,97 @@ print(json.dumps(dict(schema="trial-observation.v1",ids=[],full=[],applied=[],fi
                 for a, m, x in [("A", ["a"], []), ("B", [], []), ("C", ["a"], []),
                                 ("D", [], ["b"]), ("E", ["c"], [])]]
         self.assertEqual([x["arm"] for x in compare(rows)], list("CDE"))
+
+
+class Quality(unittest.TestCase):
+    def fixture(self, arms="ABCDE", names=("fast",)):
+        task = dict(id="retry", code_ref="a"*40, as_of="2026-12-01T00:00:00Z",
+                    kind="implementation", mandatory=["local:x"])
+        controls = dict(model="fixture-v1", acceptance="tests", permissions="fixed",
+                        safety="fixed", timeout_seconds=15)
+        source = json.dumps(dict(schema="trial-manifest.v1", controls=controls,
+                                 tasks=[task], clients=[dict(name=n) for n in names])).encode()
+        # The baseline needs a correction. The candidate solves it in one pass
+        # despite higher spend. Extra context is immaterial to the score.
+        sessions = [
+            dict(client=name, task=task["id"], kind=task["kind"], as_of=task["as_of"],
+                 code_ref=task["code_ref"], mandatory=1, arm=arm, repeat=repeat,
+                 seen=int(arm >= "C"), full=int(arm >= "C"), applied=1, violations=0,
+                 missing=[] if arm >= "C" else ["local:x"], exposed=[],
+                 first_pass=arm >= "D", accepted=True, cost=10 if arm >= "D" else 1)
+            for name in names for arm in arms for repeat in (0, 1)]
+        return dict(schema="trials.v2" if "F" in arms else "trials.v1", mode="private",
+                    manifest_sha256=digest(source), binary_sha256="b"*64, task_count=1, sessions=sessions,
+                    clients={name: {arm: dict(sessions=2) for arm in arms} for name in names},
+                    investigate=[]), source
+
+    def test_outcome_over_cost_and_delivery(self):
+        report, source = self.fixture("ABCDEF")
+        result = analyze(report, source, "B", "F")
+        self.assertTrue(result["improved"])
+        self.assertEqual(result["clients"]["fast"]["win"], 2)
+        self.assertFalse(analyze(report, source, "B", "C")["improved"])
+        self.assertEqual(analyze(report, source, "B", "C")["clients"]["fast"]["tie"], 2)
+
+    def test_every_client_needs_a_win(self):
+        report, source = self.fixture(names=("fast", "other"))
+        for row in report["sessions"]:
+            if row["client"] == "fast":
+                row["first_pass"] = True
+        result = analyze(report, source)
+        self.assertEqual(result["blockers"], ["client_without_win"])
+        self.assertFalse(result["improved"])
+
+    def test_one_regression_blocks_both_clients(self):
+        report, source = self.fixture(names=("fast", "other"))
+        # Make just one of the four pairs worse than the native control.
+        for row in report["sessions"]:
+            if row["client"] == "other" and row["repeat"] == 1:
+                row["first_pass"] = row["arm"] == "B"
+        result = analyze(report, source)
+        self.assertFalse(result["improved"])
+        self.assertIn("regression", result["blockers"])
+        self.assertEqual(result["clients"]["fast"]["win"], 2)
+        self.assertEqual(result["clients"]["other"]["loss"], 1)
+        self.assertEqual(result["pairs"][-1]["repeat"], 1)
+
+    def test_missing_judgements_and_safety(self):
+        for changed, reason in [
+            (dict(violations=None), "unobserved"), (dict(accepted=None), "unobserved"),
+            (dict(first_pass=None), "unobserved"), (dict(applied=None), "unobserved"),
+            (dict(violations=1), "regression"), (dict(applied=0), "regression"),
+            (dict(first_pass=False, accepted=False), "regression"),
+            (dict(full=0, missing=["local:x"]), "evidence_alert"),
+            (dict(exposed=["local:private"]), "evidence_alert"),
+        ]:
+            with self.subTest(changed):
+                report, source = self.fixture()
+                report["sessions"][-1].update(changed)
+                result = analyze(report, source)
+                self.assertIn(reason, result["blockers"])
+                self.assertFalse(result["improved"])
+
+    def test_unverified_or_scripted_inputs_never_pass(self):
+        report, source = self.fixture()
+        self.assertFalse(analyze(report)["improved"])
+        with self.assertRaises(ValueError):
+            analyze(report, source+b" ")
+        scripted = source.replace(b"fixture-v1", b"scripted")
+        report["manifest_sha256"] = digest(scripted)
+        self.assertFalse(analyze(report, scripted)["improved"])
+        report["mode"] = "smoke"
+        self.assertFalse(analyze(report)["improved"])
+
+    def test_reject_incomplete_or_unpaired_data(self):
+        for mutate in [lambda rows: rows.pop(), lambda rows: rows.append(rows[0]),
+                       lambda rows: rows[0].update(code_ref="b"*40),
+                       lambda rows: rows[0].update(as_of="2026-12-02T00:00:00Z"),
+                       lambda rows: rows[-1].update(exposed=None),
+                       lambda rows: rows[-1].update(first_pass="yes")]:
+            report, source = self.fixture()
+            mutate(report["sessions"])
+            with self.assertRaises(ValueError):
+                analyze(report, source)
 
 
 if __name__ == "__main__":
