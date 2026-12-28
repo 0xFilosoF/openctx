@@ -9,6 +9,7 @@ mkdir -p target/reports
 (cd fixtures/eval && sha256sum --check held-out.sha256)
 (cd fixtures/semantic && sha256sum --check cases.sha256)
 binary="$PWD/target/debug/openctx"
+python3 scripts/prove_delivery.py --binary "$binary" > target/reports/delivery-proof.json
 "$binary" -C examples/delivery check --strict
 "$binary" -C examples/delivery pack --request request.v1.json > target/reports/delivery.json
 cmp tests/golden/delivery.json target/reports/delivery.json
