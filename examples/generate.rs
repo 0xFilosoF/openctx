@@ -50,6 +50,8 @@ fn collection() -> Value {
             "state":choices("no_repository unavailable collected"),
             "head":code_ref(),"shallow":bool_schema(),"truncated":bool_schema(),
             "commits":number(),"candidates":number(),"reason":string(),
+            "paths":array(string()),"added":number(),
+            "preserved":array(object("source id",json!({"source":string(),"id":id()}),true)),
             "selected":array(object("source id",json!({"source":string(),"id":id()}),true))
         }),
         false,
@@ -300,6 +302,8 @@ fn assets() -> Vec<(&'static str, Value)> {
         if name == "init" {
             contract["properties"]["collection"] = collection();
             contract["properties"]["drafts"] = number();
+            contract["properties"]["eligible_rules"] = nullable(number());
+            contract["properties"]["next_action"] = string();
         }
         schemas.push((name, contract));
     }

@@ -231,9 +231,10 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
         Action::Status => setup::run(&cwd, Operation::Status, false, now)?,
         Action::Init {
             root,
+            paths,
             empty,
             dry_run,
-        } => setup::init(&cwd, root.as_deref(), empty, dry_run)?,
+        } => setup::init(&cwd, root.as_deref(), &paths, empty, dry_run, now)?,
         Action::Skill { action } => match action {
             Skill::Print { skill } => {
                 if json {
