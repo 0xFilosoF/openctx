@@ -17,7 +17,7 @@ use {
         skill,
     },
     args::*,
-    clap::{CommandFactory, Parser},
+    clap::{ColorChoice, CommandFactory, FromArgMatches},
     std::{
         ffi::OsString,
         io::{self, Write},
@@ -84,6 +84,14 @@ fn pack_args(args: Pack, cwd: &Path, report_json: &mut bool) -> Result<Request> 
     }
     r.expect_snapshot = args.expect_snapshot.or(r.expect_snapshot);
     r.max_items = args.max_items.or(r.max_items);
+    // A unit switch replaces the other budget inherited from the file.
+    // Keep an inherited token profile when just changing the token count.
+    if args.max_bytes.is_some() {
+        r.budget = None;
+        r.tokenizer = None;
+    } else if args.budget.is_some() || args.tokenizer.is_some() {
+        r.max_bytes = None;
+    }
     r.max_bytes = args.max_bytes.or(r.max_bytes);
     r.link_depth = args.link_depth.or(r.link_depth);
     r.budget = args.budget.or(r.budget);
@@ -264,6 +272,11 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
         Action::Index {
             action: IndexCommand::Build { model_dir },
         } => {
+            if cli.as_of.is_some() {
+                return Err(Error::usage(
+                    "Index build has no evaluation clock. Omit --as-of.",
+                ));
+            }
             if !model_dir.is_absolute() {
                 return Err(Error::usage(
                     "Use an absolute --model-dir outside the project.",
@@ -423,7 +436,19 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
         || args
             .windows(2)
             .any(|p| p[0] == "--format" && p[1] == "json");
-    let cli = match Cli::try_parse_from(args) {
+    // Help and parse errors can be emitted before a Cli exists.
+    let mut command = command();
+    if args
+        .iter()
+        .take_while(|a| *a != "--")
+        .any(|a| a == "--no-color")
+    {
+        command = command.color(ColorChoice::Never);
+    }
+    let parsed = command
+        .try_get_matches_from(args)
+        .and_then(|mut matches| Cli::from_arg_matches_mut(&mut matches));
+    let cli = match parsed {
         Ok(cli) => cli,
         Err(e) if !e.use_stderr() => {
             let _ = e.print();

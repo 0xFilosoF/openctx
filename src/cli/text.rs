@@ -68,11 +68,11 @@ pub(super) fn report(v: &Value) -> String {
             } else if v["state"] == "missing" {
                 "Missing"
             } else if v["eligible_rules"] == 0 && v["drafts"].as_u64().unwrap_or(0) > 0 {
-                "Connected · drafts awaiting review"
+                "Configured · drafts awaiting review"
             } else if v["eligible_rules"] == 0 {
-                "Connected · no project rules yet"
+                "Configured · no project rules yet"
             } else {
-                "Connected"
+                "Local lookup verified"
             };
             writeln!(
                 out,
@@ -81,6 +81,19 @@ pub(super) fn report(v: &Value) -> String {
                 data("eligible_rules")
             )
             .unwrap();
+            if v["action"] != "remove"
+                && matches!(
+                    v["executable_on_path"].as_str(),
+                    Some("different" | "missing")
+                )
+            {
+                writeln!(
+                    out,
+                    "openctx on PATH · {}. Check openctx version in the client environment.",
+                    data("executable_on_path")
+                )
+                .unwrap();
+            }
             if v["action"] == "status" {
                 writeln!(out, "{}", data("clients")).unwrap();
             } else if v["action"] == "add" {
