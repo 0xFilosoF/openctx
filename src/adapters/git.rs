@@ -371,6 +371,27 @@ impl Evidence {
         })
     }
 
+    /// Cite the full Git path even when file hints are relative to a nested workspace.
+    pub fn source_path(&self, path: &str) -> Result<String> {
+        let full = self.history.prefix.join(path);
+        let mut encoded = String::new();
+        for ch in full
+            .to_str()
+            .ok_or_else(unavailable)?
+            .replace('\\', "/")
+            .chars()
+        {
+            if ch.is_alphanumeric() || "/._-".contains(ch) {
+                encoded.push(ch);
+            } else {
+                for byte in ch.encode_utf8(&mut [0; 4]).bytes() {
+                    encoded.push_str(&format!("%{byte:02X}"));
+                }
+            }
+        }
+        Ok(encoded)
+    }
+
     /// Read only a selected, tracked object at the pinned revision. No filters,
     /// symlink following, checkout reads, repository scripts or remote lookups.
     pub fn source(&self, path: &str) -> Result<Vec<u8>> {
