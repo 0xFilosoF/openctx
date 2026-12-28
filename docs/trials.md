@@ -1,5 +1,7 @@
 # Trial protocol and results template
 
+See [the glossary and ADR experiment](decision-checks.md) for per-task outcomes and offline delivery checks.
+
 Run the offline smoke test first. Python 3.9+ uses only the standard library. The test creates a fresh tree per session. It does not launch a model.
 
 ```sh
@@ -11,7 +13,18 @@ cargo run --locked --example validate -- target/reports/trials.json
 
 ## Decision criteria, fixed before comparison
 
-Use the same inputs and deadlines for each arm. Pair by task, client and repetition. Compare first-pass acceptance and violations first, then correction rounds, human minutes, calls, latency, tokens and total spend divided by accepted changes. Expand only if first-pass acceptance rises with no added violations or false positives and no higher median review time or cost per accepted change. Require a completed study and report dispersion across repeats. A scripted run cannot qualify. Stop on any new missing mandatory rule or forbidden exposure. Inspect the affected IDs and each task before expanding, even if aggregate coverage improved. The runner emits the report and exits 5 on such findings or incomplete mandatory delivery in a tool arm. Driver errors or timeouts invalidate the batch.
+Freeze the tasks, hidden acceptance tests, deadlines, permissions and
+mandatory behaviors before running any arm. Use the same code revision
+and clock within each task. Have the host test the first patch and the
+corrected patch separately. For example, an event retry must use the
+persisted ID after a process restart. A patch that only preserves the ID
+in memory fails this case even if it quotes the right rule.
+
+Judge applied IDs from the resulting behavior in every arm. A native
+implementation can satisfy a mandatory behavior without seeing an OKF ID.
+Record zero for an observed absence and null when the host could not judge.
+Track cost, review time and extra context for diagnosis. Higher spend or
+additional correct evidence alone does not count against quality.
 
 | Arm | Additional input on top of preceding arm |
 | --- | --- |
@@ -21,16 +34,59 @@ Use the same inputs and deadlines for each arm. Pair by task, client and repetit
 | D | Configuration, CLI and Skills via `add AGENT --no-mcp --no-hooks` |
 | E | Enable MCP and first-action guidance via `add AGENT` in a fresh copy |
 
+## Compare outcomes
+
+Run the [paired comparison](../scripts/trial_quality.py) on a single report.
+The default compares linked documentation (B) with the full integration (E).
+Use D against E to isolate the effect of enabling MCP and first-action guidance.
+
+```sh
+python3 scripts/trial_quality.py target/reports/trials.json
+python3 scripts/trial_quality.py "$PRIVATE/report.json" --manifest "$PRIVATE/manifest.json" \
+  --baseline B --candidate E --gate > "$PRIVATE/quality.json"
+```
+
+A pair uses the same client, task and repeat. A pass requires first-pass
+acceptance, zero violations and observed application of every mandatory
+behavior. A win is a pass where the baseline failed. The reverse is a loss.
+Both passing and both failing count as ties. Inspect individual pairs and
+dispersion across repeats. In particular, check for ties caused by tests
+that miss important failures.
+
+The tool returns `improved: true` only for an observed gain in **every**
+client. The candidate must have zero violations. A single loss, lost final
+acceptance or drop in mandatory behaviors applied blocks a positive result.
+So does any delivery alert across the batch, including incomplete mandatory
+delivery in a tool arm and forbidden exposures. The original runner still
+exits 5 on such findings. Driver errors or timeouts invalidate the batch.
+
+The comparison requires a complete trials.v1 or trials.v2 matrix. It checks
+the supplied private manifest digest, task pins, client list and per-arm
+quality counts. It reproduces the repeated task set from the seed, manifest
+order and observed number of repeats. Reordering session rows is safe.
+The report omits the original `--repeat` argument, so verify that count
+against the trial plan separately.
+
+An unobserved acceptance, first pass, violation count or applicable
+mandatory behavior in any arm blocks a positive result. Smoke runs,
+a declared scripted model and a missing manifest cannot qualify. The
+trusted host remains responsible for model identity, the tests and
+truthful observations. An observed gain describes this
+sample only. The comparison does not establish statistical significance.
+Keep results private. With `--gate`, a non-improving comparison exits 5.
+Malformed or mismatched inputs exit 2.
+
 ## Native documentation control
 
-A short AGENTS.md can direct a client to GLOSSARY.md, per-domain glossaries,
-`docs/agents/` and `docs/adr/`. Include all reviewed link targets in
+Start with a short `CLAUDE.md` linking to `GLOSSARY.md` and an ADR such as
+`docs/adr/retries.md`. Clients that read `AGENTS.md` can follow the same
+links there. Include the entry files and all reviewed link targets in
 `files.native`. Keep them available from B through E. Freeze the same facts
 and source revisions in C's OKF. Use the same task and hidden tests throughout.
 Record which documents were actually read before editing and whether the
 patch satisfied each requirement. Compare C against B for organization and
-D or E against C for delivery. Report an inline answer in AGENTS.md as a
-separate control for rule visibility.
+D or E against C for delivery. Report an inline answer in either entry
+file as a separate control for rule visibility.
 
 The [host regression test](../scripts/test_trials.py) exports a linked
 glossary and decision to B through E and follows the pointers with a scripted

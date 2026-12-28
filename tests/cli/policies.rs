@@ -266,3 +266,94 @@ fn trust_is_evaluated_per_query_on_one_snapshot() {
         "unverified"
     );
 }
+
+#[test]
+fn expected_policy_requires_a_real_path_match_even_with_the_right_text() {
+    let dir = project();
+    let cwd = dir.path();
+    write(cwd, "openctx.toml", CONFIG);
+    rule(cwd, "rules/retry", REVIEW, "retry");
+    let mut args = PACK.to_vec();
+    let original = ok(cwd, &args);
+    args.extend(["--expect-policy", "delivery"]);
+    assert_eq!(ok(cwd, &args), original);
+    let mut wrong = vec![
+        "pack",
+        "--task",
+        "retry",
+        "--require-match",
+        "--path",
+        "src/moved.rs",
+    ];
+    assert_eq!(ids(&ok(cwd, &wrong)), ["local:rules/retry"]);
+    wrong.extend([
+        "--expect-policy",
+        "delivery",
+        "--allow-partial",
+        "--require",
+        "local:rules/retry",
+    ]);
+    let err = response(cwd, &wrong, 4);
+    assert_eq!(err["code"], "REQUIRED_UNAVAILABLE");
+    assert_eq!(err["details"]["unmatched_policy"], "delivery");
+    args.extend(["--expect-policy", "audit"]);
+    response(cwd, &args, 4);
+    args.pop();
+    args.push("Bad!");
+    response(cwd, &args, 2);
+    write(
+        cwd,
+        "openctx.toml",
+        &CONFIG.replace("id = \"delivery\"", "id = \"renamed\""),
+    );
+    response(cwd, &args[..args.len() - 2], 4);
+}
+
+#[test]
+fn expected_policies_cover_multiple_paths_including_request_files() {
+    let dir = project();
+    let cwd = dir.path();
+    write(
+        cwd,
+        "openctx.toml",
+        &format!(
+            "{CONFIG}\n[[policies]]\nid='audit'\npaths=['logs/**']\nrequire=['local:rules/retry']\n"
+        ),
+    );
+    rule(cwd, "rules/retry", REVIEW, "retry");
+    write(
+        cwd,
+        "request.json",
+        r#"{"schema":"request.v1","paths":["src/delivery/a","logs/x"]}"#,
+    );
+    let mut args = vec![
+        "pack",
+        "--request",
+        "request.json",
+        "--explain",
+        "--expect-policy",
+        "audit",
+        "--expect-policy",
+        "delivery",
+    ];
+    let result = ok(cwd, &args);
+    assert_eq!(
+        result["requirements"]["matches"],
+        json!({"audit":["logs/x"],"delivery":["src/delivery/a"]})
+    );
+    args.extend(["--path", "src/delivery/a"]);
+    response(cwd, &args, 4);
+    response(
+        cwd,
+        &[
+            "pack",
+            "--bundle",
+            "knowledge",
+            "--path",
+            "src/delivery/a",
+            "--expect-policy",
+            "delivery",
+        ],
+        4,
+    );
+}
