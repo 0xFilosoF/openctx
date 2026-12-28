@@ -1,10 +1,12 @@
 //! Select bounded references to committed files. Never infer approval or copy source bodies.
 
-use super::{Plan, fs};
-use crate::{adapters::git, domain::*};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
+use {
+    super::{Plan, fs},
+    crate::{adapters::git, domain::*},
+    std::{
+        collections::{BTreeMap, BTreeSet},
+        path::Path,
+    },
 };
 
 const LIMIT: usize = 12;

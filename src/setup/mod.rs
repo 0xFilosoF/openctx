@@ -5,7 +5,6 @@ pub(crate) mod hook;
 mod initial;
 mod settings;
 pub(crate) use initial::init;
-
 use {
     crate::{
         adapters::fs::{self, Plan},

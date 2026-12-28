@@ -1,7 +1,6 @@
 //! Split only at source UTF-8 boundaries. Cosine scores never enter BM25 statistics.
 
-use super::*;
-use std::collections::BTreeMap;
+use {super::*, std::collections::BTreeMap};
 
 const PREFIX: &str = "passage: ";
 const MAX_BYTES_PER_CHUNK: usize = 1536;

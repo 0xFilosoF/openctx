@@ -1,9 +1,11 @@
 //! Adopt a workspace, then plan an optional, additive collection of Git references.
 
-use super::{Plan, evidence, fs, protect_global_settings, smoke};
-use crate::domain::*;
-use std::path::Path;
-use time::OffsetDateTime;
+use {
+    super::{Plan, evidence, fs, protect_global_settings, smoke},
+    crate::domain::*,
+    std::path::Path,
+    time::OffsetDateTime,
+};
 
 const REVIEW: &str = "Drafts need review. Authorized authors can use openctx search Review --all-statuses and openctx get ID --original for local audit only. Check the source, write one scoped rule with a regression test and request review.";
 
